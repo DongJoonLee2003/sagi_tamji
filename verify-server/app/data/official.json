@@ -1,0 +1,53 @@
+{
+  "_comment": "공식 대표번호·도메인 초안. verified=false 항목은 팀원이 각 기관 공식 홈페이지에서 확인한 뒤 true로 바꾸세요. 번호가 틀리면 오판정이 생깁니다.",
+  "orgs": [
+    {"name": "국민건강보험공단", "category": "public", "aliases": ["건강보험공단", "건보공단", "국민건강보험", "건강보험"], "phones": ["1577-1000"], "domains": ["nhis.or.kr"], "verified": false},
+    {"name": "국민연금공단", "category": "public", "aliases": ["국민연금"], "phones": ["1355"], "domains": ["nps.or.kr"], "verified": false},
+    {"name": "건강보험심사평가원", "category": "public", "aliases": ["심평원", "심사평가원"], "phones": ["1644-2000"], "domains": ["hira.or.kr"], "verified": false},
+    {"name": "근로복지공단", "category": "public", "aliases": ["근로복지"], "phones": ["1588-0075"], "domains": ["comwel.or.kr"], "verified": false},
+    {"name": "국세청", "category": "public", "aliases": ["홈택스", "세무서"], "phones": ["126"], "domains": ["nts.go.kr", "hometax.go.kr"], "verified": false},
+    {"name": "금융감독원", "category": "public", "aliases": ["금감원"], "phones": ["1332"], "domains": ["fss.or.kr"], "verified": false},
+    {"name": "경찰청", "category": "public", "aliases": ["경찰", "사이버수사대", "경찰서"], "phones": ["112", "182"], "domains": ["police.go.kr", "cyber.go.kr"], "verified": false},
+    {"name": "검찰청", "category": "public", "aliases": ["검찰", "대검찰청", "지방검찰청", "검사"], "phones": ["1301"], "domains": ["spo.go.kr"], "verified": false},
+    {"name": "정부민원안내콜센터", "category": "public", "aliases": ["정부24", "민원"], "phones": ["110"], "domains": ["gov.kr"], "verified": false},
+    {"name": "한국인터넷진흥원", "category": "public", "aliases": ["KISA", "보호나라", "인터넷진흥원"], "phones": ["118"], "domains": ["kisa.or.kr", "boho.or.kr"], "verified": false},
+    {"name": "서민금융진흥원", "category": "public", "aliases": ["서민금융", "햇살론"], "phones": ["1397"], "domains": ["kinfa.or.kr"], "verified": false},
+    {"name": "우체국", "category": "public", "aliases": ["우체국택배", "우정사업본부", "우체국금융"], "phones": ["1588-1300", "1588-1900"], "domains": ["epost.go.kr", "koreapost.go.kr"], "verified": false},
+
+    {"name": "KB국민은행", "category": "bank", "aliases": ["국민은행", "KB은행", "kb"], "phones": ["1588-9999", "1599-9999", "1644-9999"], "domains": ["kbstar.com", "kbfg.com"], "verified": false},
+    {"name": "신한은행", "category": "bank", "aliases": ["신한"], "phones": ["1599-8000", "1577-8000", "1544-8000"], "domains": ["shinhan.com", "shinhancard.com"], "verified": false},
+    {"name": "우리은행", "category": "bank", "aliases": ["우리"], "phones": ["1588-5000", "1599-5000", "1533-5000"], "domains": ["wooribank.com", "wooricard.com"], "verified": false},
+    {"name": "하나은행", "category": "bank", "aliases": ["하나", "KEB하나"], "phones": ["1599-1111", "1588-1111"], "domains": ["kebhana.com", "hanabank.com", "hanacard.co.kr"], "verified": false},
+    {"name": "NH농협은행", "category": "bank", "aliases": ["농협", "농협은행", "NH"], "phones": ["1661-3000", "1522-3000"], "domains": ["nhbank.com", "nonghyup.com", "nhcard.co.kr"], "verified": false},
+    {"name": "IBK기업은행", "category": "bank", "aliases": ["기업은행", "IBK"], "phones": ["1566-2566", "1588-2588"], "domains": ["ibk.co.kr"], "verified": false},
+    {"name": "카카오뱅크", "category": "bank", "aliases": ["카뱅"], "phones": ["1599-3333"], "domains": ["kakaobank.com"], "verified": false},
+    {"name": "토스뱅크", "category": "bank", "aliases": ["토스"], "phones": ["1661-7654"], "domains": ["tossbank.com", "toss.im"], "verified": false},
+    {"name": "케이뱅크", "category": "bank", "aliases": ["K뱅크"], "phones": ["1522-1000"], "domains": ["kbanknow.com"], "verified": false},
+    {"name": "새마을금고", "category": "bank", "aliases": ["MG새마을금고"], "phones": ["1599-9000"], "domains": ["kfcc.co.kr"], "verified": false},
+
+    {"name": "CJ대한통운", "category": "delivery", "aliases": ["대한통운", "CJ택배"], "phones": ["1588-1255"], "domains": ["cjlogistics.com"], "verified": false},
+    {"name": "한진택배", "category": "delivery", "aliases": ["한진"], "phones": ["1588-0011"], "domains": ["hanjin.com", "hanjin.co.kr"], "verified": false},
+    {"name": "롯데택배", "category": "delivery", "aliases": ["롯데글로벌로지스"], "phones": ["1588-2121"], "domains": ["lotteglogis.com"], "verified": false},
+    {"name": "로젠택배", "category": "delivery", "aliases": ["로젠"], "phones": ["1588-9988"], "domains": ["ilogen.com"], "verified": false},
+
+    {"name": "카카오", "category": "company", "aliases": ["카카오톡", "카톡", "카카오페이"], "phones": ["1577-3754"], "domains": ["kakao.com", "kakaocorp.com", "kakaopay.com", "kakao.co.kr"], "verified": false},
+    {"name": "네이버", "category": "company", "aliases": ["네이버페이"], "phones": ["1588-3820"], "domains": ["naver.com"], "verified": false},
+    {"name": "쿠팡", "category": "company", "aliases": [], "phones": ["1577-7011"], "domains": ["coupang.com"], "verified": false}
+  ],
+
+  "shorteners": ["bit.ly", "han.gl", "me2.do", "url.kr", "vo.la", "t.ly", "tinyurl.com", "goo.gl", "is.gd", "buly.kr", "c11.kr", "naver.me", "kko.to", "t.co", "rb.gy", "shorturl.at", "cutt.ly", "ow.ly", "zrr.kr", "lrl.kr", "abit.ly", "gg.gg"],
+
+  "suspicious_tlds": ["top", "xyz", "shop", "icu", "cyou", "click", "buzz", "live", "vip", "sbs", "cfd", "rest", "monster", "lol", "fun", "online", "site", "store", "work", "win", "bond"],
+
+  "lookup_guide": [
+    {"name": "경찰청 사이버범죄 신고시스템 – 사기 의심 전화·계좌번호 조회", "url": "https://ecrm.police.go.kr", "for": ["phone", "account"]},
+    {"name": "더치트 – 사기 피해 정보 조회", "url": "https://thecheat.co.kr", "for": ["phone", "account"]},
+    {"name": "보호나라(KISA) – 스미싱 확인", "url": "https://www.boho.or.kr", "for": ["url"]}
+  ],
+
+  "emergency": [
+    {"name": "경찰 신고", "phone": "112", "when": "돈을 보냈거나 협박을 받았을 때"},
+    {"name": "금융감독원", "phone": "1332", "when": "계좌 지급정지·금융 피해 상담"},
+    {"name": "한국인터넷진흥원", "phone": "118", "when": "스미싱 링크를 눌렀거나 앱을 설치했을 때"}
+  ]
+}
