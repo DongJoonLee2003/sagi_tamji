@@ -101,3 +101,31 @@ Phase 3부터 서버 내부에서 `services.search_service.search(client, plan)`
 실패하면 `partial_success`, 모두 실패하면 `failure`가 반환됩니다.
 공식 기관 자료와 네이버 뉴스 보도에는 서로 다른 출처 값이 포함됩니다.
 검색 서비스 테스트는 실제 API 키 없이 `pytest tests/test_services.py`로 실행합니다.
+
+## Docker 및 Be My Agent Builder 배포
+
+로컬에서 프로젝트 루트의 `Dockerfile`을 빌드합니다.
+
+```sh
+docker build -t safetalk-mcp .
+docker run --rm -p 127.0.0.1:8000:8000 safetalk-mcp
+```
+
+빌드에서는 `uv.lock`에 고정된 런타임 의존성을 설치합니다. 검색 API 키로
+실제 조회를 검증하려면 `docker run`에 `--env-file .env`를 추가합니다.
+컨테이너 실행 후 MCP 클라이언트를 `http://127.0.0.1:8000/mcp`에 연결해
+도구 세 개가 조회되는지 확인합니다. 키 없이 호출하면 Provider별
+`missing_credentials`가 구조화된 `errors`에 표시됩니다.
+
+Builder에서 **리소스 → MCP Server → MCP Server 생성 → Git 소스 빌드**를
+선택합니다. Git URL과 배포할 브랜치 또는 ref를 지정하고, Dockerfile 경로는
+`Dockerfile`, 컨테이너 포트는 `8000`을 사용합니다. 비공개 저장소라면 접근
+토큰을 설정합니다. Dockerfile에서 `SAFETALK_HOST=0.0.0.0`과
+`SAFETALK_PORT=8000`을 지정하므로 기본 배포에서는 별도 입력이 필요 없습니다.
+검색에 사용할 API 키는 Builder **시크릿**에 [.env.example](.env.example)과
+같은 이름으로 등록합니다.
+
+서버 릴리즈를 생성하고 검수 후 배포합니다. 서버가 운영 중이면 플로우에서
+**MCP 도구** 카드에 해당 서버와 도구를 선택해 에이전트의 **도구** 입력에
+연결합니다. Playground에서 실제 도구 호출과 출처 링크가 포함된 응답을
+확인합니다. [Builder MCP Server 가이드](https://docs.be-myagent.ai/provider-guide/flow/editor/mcp)
