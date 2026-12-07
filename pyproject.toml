@@ -2,7 +2,13 @@
 name = "sagi-tamji"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
-dependencies = ["httpx>=0.28,<1", "mcp>=2.3,<3", "pydantic>=2,<3"]
+dependencies = [
+    "httpx>=0.28,<1",
+    "mcp>=2.3,<3",
+    "pydantic>=2,<3",
+    "starlette>=1.10,<2",
+    "uvicorn>=0.55,<1",
+]
 
 [dependency-groups]
 dev = ["pytest", "ruff"]

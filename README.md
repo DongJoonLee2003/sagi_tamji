@@ -8,10 +8,19 @@ Python 3.12와 `uv`가 필요합니다. 프로젝트 폴더에서 실행합니�
 
 ```sh
 uv sync --locked
-uv run --locked python -m server
+test -e .env || cp .env.example .env
 ```
 
-MCP 클라이언트에서 Streamable HTTP 주소 `http://127.0.0.1:8000/mcp`를 입력합니다. 호스트와 포트는 `SAFETALK_HOST`와 `SAFETALK_PORT` 환경변수로 바꿀 수 있습니다.
+`openssl rand -hex 32`로 토큰을 생성하고 `.env`의 `MCP_AUTH_TOKEN`에 입력한 후
+`uv run --locked --env-file .env python -m server`로 실행합니다. 토큰이 없거나
+형식이 잘못되면 서버 시작이 실패합니다. 실제 토큰은 시크릿 또는 Git에서 제외된
+로컬 `.env`에만 저장합니다.
+
+MCP 클라이언트에 Streamable HTTP 주소 `http://127.0.0.1:8000/mcp`와
+`Authorization: Bearer <MCP_AUTH_TOKEN 값>` 헤더를 설정합니다. 헤더가 빠지거나
+토큰이 일치하지 않으면 HTTP 401을 반환합니다. `GET /health`는 인증 없이
+`200 {"status":"ok"}`를 반환합니다. 호스트와 포트는 `SAFETALK_HOST`와
+`SAFETALK_PORT`로 바꿀 수 있습니다.
 
 ## MCP 도구
 
@@ -108,13 +117,12 @@ Phase 3부터 서버 내부에서 `services.search_service.search(client, plan)`
 
 ```sh
 docker build -t safetalk-mcp .
-docker run --rm -p 127.0.0.1:8000:8000 safetalk-mcp
+docker run --rm --env-file .env -p 127.0.0.1:8000:8000 safetalk-mcp
 ```
 
-빌드에서는 `uv.lock`에 고정된 런타임 의존성을 설치합니다. 검색 API 키로
-실제 조회를 검증하려면 `docker run`에 `--env-file .env`를 추가합니다.
-컨테이너 실행 후 MCP 클라이언트를 `http://127.0.0.1:8000/mcp`에 연결해
-도구 세 개가 조회되는지 확인합니다. 키 없이 호출하면 Provider별
+빌드에서는 `uv.lock`에 고정된 런타임 의존성을 설치합니다. 컨테이너 실행 후
+MCP 클라이언트에 Bearer 헤더를 설정해 도구 세 개가 조회되는지 확인합니다.
+검색 API 키 없이 호출하면 Provider별
 `missing_credentials`가 구조화된 `errors`에 표시됩니다.
 
 Builder에서 **리소스 → MCP Server → MCP Server 생성 → Git 소스 빌드**를
@@ -122,10 +130,27 @@ Builder에서 **리소스 → MCP Server → MCP Server 생성 → Git 소스 �
 `Dockerfile`, 컨테이너 포트는 `8000`을 사용합니다. 비공개 저장소라면 접근
 토큰을 설정합니다. Dockerfile에서 `SAFETALK_HOST=0.0.0.0`과
 `SAFETALK_PORT=8000`을 지정하므로 기본 배포에서는 별도 입력이 필요 없습니다.
-검색에 사용할 API 키는 Builder **시크릿**에 [.env.example](.env.example)과
-같은 이름으로 등록합니다.
+`MCP_AUTH_TOKEN`과 검색 API 키는 Builder **시크릿**에 [.env.example](.env.example)과
+같은 이름으로 등록합니다. 기존 릴리즈를 유지하는 동안에는 그 릴리즈의 인증 방식이
+적용됩니다. 이 코드를 새 릴리즈로 배포하려면 Builder가 도구 조회와 호출 모두에
+`Authorization: Bearer <값>` 헤더를 보낼 수 있어야 합니다. Git 소스 빌드의 릴리즈
+검수 단계에서 인증 헤더가 전달되는지는 실제 Builder에서 확인해야 합니다.
 
 서버 릴리즈를 생성하고 검수 후 배포합니다. 서버가 운영 중이면 플로우에서
 **MCP 도구** 카드에 해당 서버와 도구를 선택해 에이전트의 **도구** 입력에
 연결합니다. Playground에서 실제 도구 호출과 출처 링크가 포함된 응답을
 확인합니다. [Builder MCP Server 가이드](https://docs.be-myagent.ai/provider-guide/flow/editor/mcp)
+
+## Render 임시 배포
+
+Render에서 **Web Service → Docker**를 선택하고 이 저장소의 `Dockerfile`을
+사용합니다. 서비스 환경 설정에 `PORT=8000`과 별도로 생성한 `MCP_AUTH_TOKEN`을
+추가하고, Health Check Path는 `/health`로 지정합니다. 실제 검색을 테스트할
+경우 사용할 Provider의 API 키도 추가합니다. MCP 주소는
+`https://<서비스>.onrender.com/mcp`입니다.
+
+Be My Agent Builder를 Render 서버의 클라이언트로 쓰려면 **외부 MCP 연결** 화면에
+이 주소를 등록하고 인증 헤더의 이름에 `Authorization`, 값에 `Bearer <토큰>`을
+입력합니다. [Render Web Services](https://render.com/docs/web-services) ·
+[Render Health Checks](https://render.com/docs/health-checks) ·
+[Builder 외부 MCP 연결](https://docs.be-myagent.ai/provider-guide/flow/editor/mcp)

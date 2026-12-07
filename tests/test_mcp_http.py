@@ -1,16 +1,21 @@
 import asyncio
 import os
+import secrets
 import socket
 import subprocess
 import sys
 import time
 from pathlib import Path
 
+import httpx
+import httpx2
 import pytest
 from mcp.client import Client
+from mcp.client.streamable_http import streamable_http_client
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 HOST = "127.0.0.1"
+TEST_TOKEN = secrets.token_urlsafe(32)
 
 
 @pytest.fixture(scope="module")
@@ -21,6 +26,7 @@ def mcp_url(tmp_path_factory):
 
     log_path = tmp_path_factory.mktemp("safetalk") / "server.log"
     env = {**os.environ, "SAFETALK_HOST": HOST, "SAFETALK_PORT": str(port)}
+    env["MCP_AUTH_TOKEN"] = TEST_TOKEN
     for key in (
         "NAVER_CLIENT_ID",
         "NAVER_CLIENT_SECRET",
@@ -62,7 +68,16 @@ def mcp_url(tmp_path_factory):
 @pytest.mark.parametrize("mode", ["2026-07-28", "legacy"])
 def test_streamable_http(mcp_url, mode):
     async def verify():
-        async with Client(mcp_url, mode=mode, read_timeout_seconds=5) as client:
+        async with (
+            httpx2.AsyncClient(
+                headers={"Authorization": f"Bearer {TEST_TOKEN}"}
+            ) as http_client,
+            Client(
+                streamable_http_client(mcp_url, http_client=http_client),
+                mode=mode,
+                read_timeout_seconds=5,
+            ) as client,
+        ):
             tools = {tool.name: tool for tool in (await client.list_tools()).tools}
             inputs = {
                 "search_similar_cases": ("query", "naver"),
@@ -89,3 +104,40 @@ def test_streamable_http(mcp_url, mode):
                 assert invalid.is_error
 
     asyncio.run(asyncio.wait_for(verify(), timeout=15))
+
+
+@pytest.mark.parametrize("method", ["GET", "POST", "DELETE", "OPTIONS"])
+@pytest.mark.parametrize(
+    "authorization", [None, "Bearer wrong-token", "Basic wrong-token"]
+)
+def test_mcp_rejects_unauthorized_requests(mcp_url, method, authorization):
+    headers = {"Authorization": authorization} if authorization else {}
+    response = httpx.request(method, mcp_url, headers=headers, timeout=5)
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+
+
+def test_health_check_is_public(mcp_url):
+    response = httpx.get(mcp_url.removesuffix("/mcp") + "/health", timeout=5)
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+@pytest.mark.parametrize("token", [None, "", "   "])
+def test_server_refuses_to_start_without_a_token(token):
+    env = os.environ.copy()
+    if token is None:
+        env.pop("MCP_AUTH_TOKEN", None)
+    else:
+        env["MCP_AUTH_TOKEN"] = token
+    result = subprocess.run(
+        [sys.executable, "-m", "server"],
+        check=False,
+        cwd=PROJECT_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    assert result.returncode != 0
+    assert "Set MCP_AUTH_TOKEN" in result.stderr
