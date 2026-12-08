@@ -21,20 +21,13 @@ FIELDS = (
     "source_urls,keywords,ecrm_category,ecrm_subcategory"
 )
 
-# 일반적인 단어는 검색 점수에서 제외
-STOP_WORDS = {
-    "링크", "문자", "요구", "접속", "안내",
-    "확인", "요청", "온라인", "관련",
-    "사기", "의심", "방법", "내용",
-    "명목", "경우", "허위", "사칭"
-}
-
-# 여러 사기 유형에서 공통으로 나타나는 행동
-COMMON_ACTIONS = {
+COMMON_WORDS = {
+    "링크", "문자", "요구", "접속",
+    "안내", "확인", "요청", "사칭",
     "송금", "입금", "선입금", "결제",
     "판매", "수수료", "정보", "미배송",
     "설치", "인증", "비용", "환불",
-    "오류", "추가"
+    "오류", "추가", "사기", "온라인"
 }
 
 
@@ -64,33 +57,42 @@ def search_fraud_patterns(
     limit: int = 3
 ) -> dict:
     """
-    개인정보가 제거된 검색어로 유사 사기 수법을 검색합니다.
-    검색 점수는 관련성 지표이며 사기 확률이 아닙니다.
+    개인정보가 제거된 검색어로 기존 사기 수법을 검색합니다.
+    관련성이 높은 사례와 낮은 후보를 구분합니다.
+    검색 점수는 사기 확률이 아닙니다.
     """
+
+    notice = (
+        "검색 관련성은 사기 위험도와 다릅니다. "
+        "검색 결과가 없어도 안전을 의미하지 않습니다."
+    )
 
     try:
         rows = fetch_patterns()
     except httpx.HTTPError:
-        return {"status": "db_error", "matches": []}
+        return {
+            "status": "db_error",
+            "strong_matches": [],
+            "weak_matches": [],
+            "needs_external_search": True,
+            "notice": notice
+        }
 
     tokens = sorted({
-        token
-        for token in re.findall(
+        token for token in re.findall(
             r"[가-힣a-zA-Z0-9]+", query.lower()
         )
         if len(token) >= 2
-        and token not in STOP_WORDS
     })
 
-    results = []
+    strong = []
+    weak = []
 
     for row in rows:
 
         subtype = (row.get("subtype") or "").lower()
         approach = (row.get("approach") or "").lower()
-        action = (
-            row.get("suspicious_action") or ""
-        ).lower()
+        action = (row.get("suspicious_action") or "").lower()
         risk = (row.get("risk_signals") or "").lower()
         keywords = " ".join(
             row.get("keywords") or []
@@ -98,66 +100,70 @@ def search_fraud_patterns(
 
         score = 0
         matched = []
-        specific_matches = []
+        specific = []
 
         for token in tokens:
 
-            if token in COMMON_ACTIONS:
-                if any(
-                    token in field
-                    for field in [
-                        subtype, approach,
-                        action, risk, keywords
-                    ]
-                ):
-                    score += 1
-                    matched.append(token)
+            if not any(
+                token in field for field in
+                [subtype, approach, action, risk, keywords]
+            ):
+                continue
+
+            matched.append(token)
+
+            if token in COMMON_WORDS:
+                score += 1
                 continue
 
             if token in subtype:
-                weight = 5
+                score += 5
             elif token in approach:
-                weight = 3
-            elif token in action or token in risk:
-                weight = 2
-            elif token in keywords:
-                weight = 2
+                score += 3
             else:
-                continue
+                score += 2
 
-            score += weight
-            matched.append(token)
-            specific_matches.append(token)
+            specific.append(token)
 
-        # 최소 점수 및 핵심 키워드 조건
-        if score >= 5 and specific_matches:
-            results.append({
-                **row,
-                "match_score": score,
-                "matched_keywords": matched,
-                "specific_matches": specific_matches
-            })
+        if score == 0:
+            continue
 
-    results.sort(
+        result = {
+            **row,
+            "match_score": score,
+            "matched_keywords": matched,
+            "specific_matches": specific
+        }
+
+        if score >= 5 and len(specific) >= 2:
+            result["relevance"] = "strong"
+            strong.append(result)
+        else:
+            result["relevance"] = "weak"
+            weak.append(result)
+
+    strong.sort(
         key=lambda x: (-x["match_score"], x["id"])
     )
 
-    # 최고점 대비 60% 미만인 결과 제외
-    if results:
-        threshold = results[0]["match_score"] * 0.6
+    weak.sort(
+        key=lambda x: (-x["match_score"], x["id"])
+    )
 
-        results = [
-            row for row in results
-            if row["match_score"] >= threshold
-        ]
+    limit = max(1, min(limit, 5))
+
+    status = (
+        "strong_match" if strong
+        else "weak_match" if weak
+        else "no_match"
+    )
 
     return {
-        "status": "matched" if results else "no_match",
-        "matches": results[:max(1, min(limit, 5))],
-        "notice": (
-            "검색 점수는 사기 확률이 아닙니다. "
-            "검색 결과가 없어도 안전을 의미하지 않습니다."
-        )
+        "status": status,
+        "strong_matches": strong[:limit],
+        "weak_matches": weak[:limit],
+        "needs_external_search": not bool(strong),
+        "notice": notice
     }
 
 
@@ -166,6 +172,7 @@ def get_fraud_pattern(pattern_id: str) -> dict:
     """
     사기 수법 ID로 활성 패턴의 상세 정보를 조회합니다.
     """
+
     try:
         rows = fetch_patterns(pattern_id)
     except httpx.HTTPError:
