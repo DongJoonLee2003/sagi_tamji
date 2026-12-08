@@ -9,15 +9,23 @@
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import json
+import logging
 import os
 import re
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
+
+from .masking import mask_text
+
+# httpx 는 INFO 로그에 요청 주소를 남긴다. 키가 로그에 찍히지 않도록 경고 이상만 남긴다.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 DATA = json.loads((Path(__file__).parent / "data" / "official.json").read_text(encoding="utf-8"))
 ORGS: list[dict] = DATA["orgs"]
@@ -32,9 +40,40 @@ LEVEL_CAUTION = "주의"
 LEVEL_NONE = "확인된 위험 신호 없음"
 
 HTTP_TIMEOUT = float(os.environ.get("HTTP_TIMEOUT", "3"))
+SB_TIMEOUT = float(os.environ.get("SB_TIMEOUT", "4"))
+SB_CACHE_SECONDS = int(os.environ.get("SB_CACHE_SECONDS", "300"))
 
 
 # ---------------------------------------------------------------- 입력 정리
+
+_REFANG = [
+    (re.compile(r"\bhxxp(s?)", re.I), r"http\1"),
+    (re.compile(r"\[\s*(?:\.|dot)\s*\]|\(\s*(?:\.|dot)\s*\)|\{\s*\.\s*\}", re.I), "."),
+    (re.compile(r"\[\s*:\s*\]"), ":"),
+    (re.compile(r"\[\s*/\s*\]"), "/"),
+]
+
+
+def refang(s: str) -> str:
+    """'hxxp://nhis-refund[.]top'처럼 무력화해 둔 주소를 원래 형태로 되돌린다."""
+    for pat, rep in _REFANG:
+        s = pat.sub(rep, s)
+    return s
+
+
+def defang_hosts(text: str, hosts: list[str]) -> str:
+    """글 속의 지정한 주소만 눌러도 열리지 않는 형태로 바꾼다 (hxxp://example[.]com).
+    공식 조회 사이트 주소처럼 안내용 링크는 건드리지 않는다."""
+    for host in sorted({h for h in hosts if h}, key=len, reverse=True):
+        safe = host.replace(".", "[.]")
+        text = re.sub(
+            r"(https?)(://)" + re.escape(host) + r"|(?<![\w.\[])" + re.escape(host) + r"(?![\w-])",
+            lambda m: ("hxxp" + m.group(1)[4:] + m.group(2) if m.group(1) else "") + safe,
+            text,
+            flags=re.I,
+        )
+    return text
+
 
 _SPLIT = re.compile(r"[\s|]+|,\s*")
 _STRIP = "[]()'\"<>{}"
@@ -48,7 +87,7 @@ def split_values(values: list[str] | str | None) -> list[str]:
         values = [values]
     out: list[str] = []
     for v in values:
-        for tok in _SPLIT.split(v or ""):
+        for tok in _SPLIT.split(refang(v or "")):
             tok = tok.strip(_STRIP).strip()
             if tok and tok.lower() not in {"none", "null", "없음", "n/a"} and tok not in out:
                 out.append(tok)
@@ -62,7 +101,7 @@ _ACCOUNT_IN_TEXT = re.compile(r"(?:계좌|입금|송금|이체|상환)[^\d]{0,15
 
 def extract_from_text(text: str) -> dict[str, list[str]]:
     """원문에서 URL·전화번호·계좌번호를 규칙으로 뽑는다 (구조화 출력이 놓친 것 보완용)."""
-    text = text or ""
+    text = refang(text or "")
     accounts = [m.group(1) for m in _ACCOUNT_IN_TEXT.finditer(text)]
     acc_digits = {re.sub(r"\D", "", a) for a in accounts}
     urls = [u.rstrip(".,)") for u in _URL_IN_TEXT.findall(text) if not re.fullmatch(r"[\d.]+", u)]
@@ -164,8 +203,18 @@ def official_org_for(host: str) -> dict | None:
 
 
 def _normalize_url(raw: str) -> str:
-    raw = raw.strip()
-    return raw if re.match(r"^[a-z][a-z0-9+.-]*://", raw, re.I) else "http://" + raw
+    """앞뒤 문장부호를 떼고, 스킴을 붙이고, 호스트를 소문자로 바꾸고, '#' 뒤를 버린다."""
+    raw = refang(raw.strip()).strip(" \t\r\n'\"<>()[]{}").rstrip(".,;:!?。")
+    if not re.match(r"^[a-z][a-z0-9+.-]*://", raw, re.I):
+        raw = "http://" + raw
+    try:
+        p = urlsplit(raw)
+        netloc = p.netloc
+        if p.hostname:
+            netloc = netloc.replace(netloc.rsplit("@", 1)[-1], netloc.rsplit("@", 1)[-1].lower())
+        return urlunsplit((p.scheme.lower(), netloc, p.path or "/", p.query, ""))
+    except ValueError:
+        return raw
 
 
 async def expand_short_url(url: str, client: httpx.AsyncClient) -> str | None:
@@ -253,31 +302,76 @@ def analyze_host(url: str, report: Report, claimed_org: dict | None) -> dict:
     return info
 
 
+SB_ENDPOINT = "https://safebrowsing.googleapis.com/v4/threatMatches:find"
+SB_THREATS = ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE", "POTENTIALLY_HARMFUL_APPLICATION"]
+_sb_cache: dict[str, tuple[float, list[str]]] = {}  # url -> (만료 시각, 위협 종류)
+
+
+def _site_root(url: str) -> str | None:
+    """경로가 달라도 같은 사이트가 등록돼 있으면 잡히도록 사이트 첫 화면 주소도 함께 조회한다."""
+    p = urlsplit(url)
+    if not p.hostname:
+        return None
+    root = urlunsplit((p.scheme, p.netloc, "/", "", ""))
+    return root if root != url else None
+
+
 async def safe_browsing(urls: list[str], client: httpx.AsyncClient) -> dict:
+    """구글 Safe Browsing 조회.
+    - 키는 주소(쿼리)가 아니라 헤더로 보낸다: 서버·프록시 로그에 키가 남지 않게
+    - 네트워크 오류·5xx·429 는 한 번 더 시도한다
+    - 결과를 잠시(기본 5분) 저장해 같은 주소는 다시 묻지 않는다: 할당량 절약, 재실행 결과 일관
+    반환 status: ok / skipped(키 없음) / no_urls / error"""
     key = os.environ.get("GSB_API_KEY")
-    if not key or not urls:
+    targets = list(dict.fromkeys(u for u in urls if u))
+    if not key or not targets:
         return {"status": "skipped" if not key else "no_urls", "matches": {}}
+
+    now = time.monotonic()
+    matches: dict[str, list[str]] = {}
+    ask: list[str] = []
+    for u in targets:
+        hit = _sb_cache.get(u)
+        if hit and hit[0] > now:
+            if hit[1]:
+                matches[u] = hit[1]
+        else:
+            ask.append(u)
+    if not ask:
+        return {"status": "ok", "matches": matches, "cached": True}
+
     body = {
-        "client": {"clientId": "ansimtalk", "clientVersion": "0.1"},
+        "client": {"clientId": "ansimtalk", "clientVersion": "0.2"},
         "threatInfo": {
-            "threatTypes": ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE", "POTENTIALLY_HARMFUL_APPLICATION"],
+            "threatTypes": SB_THREATS,
             "platformTypes": ["ANY_PLATFORM"],
             "threatEntryTypes": ["URL"],
-            "threatEntries": [{"url": u} for u in urls],
+            "threatEntries": [{"url": u} for u in ask[:500]],
         },
     }
-    try:
-        r = await client.post(
-            "https://safebrowsing.googleapis.com/v4/threatMatches:find",
-            params={"key": key}, json=body, timeout=HTTP_TIMEOUT,
-        )
-        r.raise_for_status()
-    except httpx.HTTPError as e:
-        return {"status": "error", "error": type(e).__name__, "matches": {}}
-    matches: dict[str, list[str]] = {}
-    for m in r.json().get("matches", []):
-        matches.setdefault(m["threat"]["url"], []).append(m["threatType"])
-    return {"status": "ok", "matches": matches}
+    last_error = ""
+    for attempt in range(2):
+        try:
+            r = await client.post(SB_ENDPOINT, headers={"X-Goog-Api-Key": key}, json=body, timeout=SB_TIMEOUT)
+            if r.status_code == 429 or r.status_code >= 500:
+                last_error = f"HTTP {r.status_code}"
+            elif r.status_code >= 400:
+                # 400·403 은 키·설정 문제라 다시 시도해도 같다
+                return {"status": "error", "error": f"HTTP {r.status_code}", "matches": matches}
+            else:
+                fresh: dict[str, list[str]] = {}
+                for m in r.json().get("matches", []):
+                    fresh.setdefault(m["threat"]["url"], []).append(m["threatType"])
+                expires = time.monotonic() + SB_CACHE_SECONDS
+                for u in ask:
+                    _sb_cache[u] = (expires, sorted(set(fresh.get(u, []))))
+                matches.update({u: sorted(set(t)) for u, t in fresh.items()})
+                return {"status": "ok", "matches": matches}
+        except httpx.HTTPError as e:
+            last_error = type(e).__name__
+        if attempt == 0:
+            await asyncio.sleep(0.4)
+    return {"status": "error", "error": last_error, "matches": matches}
 
 
 # ---------------------------------------------------------------- 전화번호·계좌
@@ -350,9 +444,14 @@ async def verify(
     org: str | None = None,
     text: str | None = None,
     client: httpx.AsyncClient | None = None,
+    defang: bool = False,
 ) -> dict:
     url_list, phone_list, account_list = split_values(urls), split_values(phones), split_values(accounts)
+    masked = None
     if text:
+        # 주민번호·카드번호 등이 전화번호·계좌로 잘못 뽑히지 않도록 먼저 가린다
+        masked = mask_text(text)
+        text = masked["masked_text"]
         found = extract_from_text(text)
         url_list += [u for u in found["urls"] if u not in url_list]
         phone_list += [p for p in found["phones"] if p not in phone_list]
@@ -374,7 +473,7 @@ async def verify(
     own_client = client is None
     client = client or httpx.AsyncClient(headers={"User-Agent": "ansimtalk-verify/0.1"})
     try:
-        normalized = [_normalize_url(u) for u in url_list[:10]]
+        normalized = list(dict.fromkeys(_normalize_url(u) for u in url_list[:10]))
         sb_targets: list[str] = []
         for u in normalized:
             entry = {"input": u}
@@ -393,9 +492,12 @@ async def verify(
             sb_targets.append(u)
             report.urls.append(entry)
 
-        sb = await safe_browsing(sb_targets, client)
+        roots = [r for r in map(_site_root, sb_targets) if r]
+        sb = await safe_browsing(sb_targets + roots, client)
         for entry in report.urls:
-            hits = sb["matches"].get(entry["input"], []) + sb["matches"].get(entry.get("expanded") or "", [])
+            cands = [entry["input"], entry.get("expanded") or ""]
+            cands += [_site_root(c) or "" for c in cands if c]
+            hits = [t for c in cands for t in sb["matches"].get(c, [])]
             entry["safe_browsing"] = sorted(set(hits)) if sb["status"] == "ok" else sb["status"]
             if hits:
                 report.add("url_safe_browsing", 5,
@@ -423,12 +525,19 @@ async def verify(
         "accounts": report.accounts,
         "notes": report.notes,
         "safe_browsing_status": sb["status"],
+        "masked": masked["found"] if masked else {},
         "lookup_guide": lookup,
         "emergency": DATA["emergency"],
         "disclaimer": "검증 결과가 '위험 신호 없음'이어도 안전하다는 뜻은 아닙니다. "
                       "송금·앱 설치·개인정보 요청이 있으면 멈추고 공식 번호로 직접 확인하세요.",
     }
-    result["summary"] = build_summary(result)
+    summary = build_summary(result)
+    if defang:
+        # 공식 주소가 아닌 링크만 눌러도 열리지 않게 바꾼다 (빌더 안전 필터 대응, 사용자 오클릭 방지)
+        bad_hosts = [e.get("host") for e in report.urls if e.get("host") and not e.get("official_org")]
+        bad_hosts += [urlsplit(e["expanded"]).hostname for e in report.urls if e.get("expanded")]
+        summary = defang_hosts(summary, [h for h in bad_hosts if h])
+    result["summary"] = summary
     return result
 
 
