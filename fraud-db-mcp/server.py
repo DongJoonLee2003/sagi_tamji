@@ -21,6 +21,22 @@ FIELDS = (
     "source_urls,keywords,ecrm_category,ecrm_subcategory"
 )
 
+# 일반적인 단어는 검색 점수에서 제외
+STOP_WORDS = {
+    "링크", "문자", "요구", "접속", "안내",
+    "확인", "요청", "온라인", "관련",
+    "사기", "의심", "방법", "내용",
+    "명목", "경우", "허위", "사칭"
+}
+
+# 여러 사기 유형에서 공통으로 나타나는 행동
+COMMON_ACTIONS = {
+    "송금", "입금", "선입금", "결제",
+    "판매", "수수료", "정보", "미배송",
+    "설치", "인증", "비용", "환불",
+    "오류", "추가"
+}
+
 
 def fetch_patterns(pattern_id=None):
     params = {
@@ -48,63 +64,107 @@ def search_fraud_patterns(
     limit: int = 3
 ) -> dict:
     """
-    개인정보가 제거된 검색어를 받아
-    기존 사기 수법과 위험 신호를 검색합니다.
-    검색 결과는 사기 확정 판정이 아닙니다.
+    개인정보가 제거된 검색어로 유사 사기 수법을 검색합니다.
+    검색 점수는 관련성 지표이며 사기 확률이 아닙니다.
     """
+
     try:
         rows = fetch_patterns()
     except httpx.HTTPError:
         return {"status": "db_error", "matches": []}
 
-    tokens = set(
-        re.findall(r"[가-힣a-zA-Z0-9]+", query.lower())
-    )
+    tokens = sorted({
+        token
+        for token in re.findall(
+            r"[가-힣a-zA-Z0-9]+", query.lower()
+        )
+        if len(token) >= 2
+        and token not in STOP_WORDS
+    })
 
     results = []
 
     for row in rows:
-        keywords = row.get("keywords") or []
 
-        text = " ".join([
-            str(row.get("subtype") or ""),
-            str(row.get("approach") or ""),
-            str(row.get("suspicious_action") or ""),
-            str(row.get("risk_signals") or ""),
-            " ".join(keywords)
-        ]).lower()
+        subtype = (row.get("subtype") or "").lower()
+        approach = (row.get("approach") or "").lower()
+        action = (
+            row.get("suspicious_action") or ""
+        ).lower()
+        risk = (row.get("risk_signals") or "").lower()
+        keywords = " ".join(
+            row.get("keywords") or []
+        ).lower()
 
-        matched = [
-            token for token in tokens
-            if len(token) >= 2 and token in text
-        ]
+        score = 0
+        matched = []
+        specific_matches = []
 
-        score = len(matched)
+        for token in tokens:
 
-        if score > 0:
+            if token in COMMON_ACTIONS:
+                if any(
+                    token in field
+                    for field in [
+                        subtype, approach,
+                        action, risk, keywords
+                    ]
+                ):
+                    score += 1
+                    matched.append(token)
+                continue
+
+            if token in subtype:
+                weight = 5
+            elif token in approach:
+                weight = 3
+            elif token in action or token in risk:
+                weight = 2
+            elif token in keywords:
+                weight = 2
+            else:
+                continue
+
+            score += weight
+            matched.append(token)
+            specific_matches.append(token)
+
+        # 최소 점수 및 핵심 키워드 조건
+        if score >= 5 and specific_matches:
             results.append({
                 **row,
                 "match_score": score,
-                "matched_keywords": matched
+                "matched_keywords": matched,
+                "specific_matches": specific_matches
             })
 
     results.sort(
-        key=lambda x: x["match_score"],
-        reverse=True
+        key=lambda x: (-x["match_score"], x["id"])
     )
+
+    # 최고점 대비 60% 미만인 결과 제외
+    if results:
+        threshold = results[0]["match_score"] * 0.6
+
+        results = [
+            row for row in results
+            if row["match_score"] >= threshold
+        ]
 
     return {
         "status": "matched" if results else "no_match",
         "matches": results[:max(1, min(limit, 5))],
-        "notice": "검색 결과가 없더라도 안전을 의미하지 않습니다."
+        "notice": (
+            "검색 점수는 사기 확률이 아닙니다. "
+            "검색 결과가 없어도 안전을 의미하지 않습니다."
+        )
     }
 
 
 @mcp.tool()
 def get_fraud_pattern(pattern_id: str) -> dict:
     """
-    사기 수법 ID로 활성 패턴의
-    상세 정보와 위험 신호를 조회합니다.
+    사기 수법 ID로 활성 패턴의 상세 정보를 조회합니다.
     """
     try:
         rows = fetch_patterns(pattern_id)
