@@ -1,23 +1,15 @@
-FROM python:3.12-slim AS base
+FROM python:3.12-slim
+
 WORKDIR /app
 
-FROM base AS dependencies
-COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /usr/local/bin/uv
-COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev --no-install-project --no-python-downloads --no-cache
+COPY fraud-db-mcp/requirements.txt .
 
-FROM base AS runtime
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    SAFETALK_HOST=0.0.0.0 \
-    SAFETALK_PORT=8000
+RUN pip install --no-cache-dir -r requirements.txt
 
-COPY --from=dependencies /app/.venv /app/.venv
-COPY config.py schemas.py server.py ./
-COPY providers/ ./providers/
-COPY services/ ./services/
-COPY tools/ ./tools/
+COPY fraud-db-mcp/server.py .
 
-USER 10001:10001
+ENV PORT=8000
+
 EXPOSE 8000
-CMD ["/app/.venv/bin/python", "-m", "server"]
+
+CMD ["python", "server.py"]
