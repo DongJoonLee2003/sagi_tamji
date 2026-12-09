@@ -19,13 +19,17 @@ TEST_TOKEN = secrets.token_urlsafe(32)
 
 
 @pytest.fixture(scope="module")
-def mcp_url(tmp_path_factory):
+def mcp_url(tmp_path_factory, request):
+    enabled = getattr(request, "param", True)
     with socket.socket() as listener:
         listener.bind((HOST, 0))
         port = listener.getsockname()[1]
 
     log_path = tmp_path_factory.mktemp("safetalk") / "server.log"
     env = {**os.environ, "SAFETALK_HOST": HOST, "SAFETALK_PORT": str(port)}
+    env.pop("MCP_AUTH_ENABLED", None)
+    if enabled:
+        env["MCP_AUTH_ENABLED"] = "true"
     env["MCP_AUTH_TOKEN"] = TEST_TOKEN
     for key in (
         "NAVER_CLIENT_ID",
@@ -66,11 +70,13 @@ def mcp_url(tmp_path_factory):
 
 
 @pytest.mark.parametrize("mode", ["2026-07-28", "legacy"])
-def test_streamable_http(mcp_url, mode):
+@pytest.mark.parametrize("mcp_url", [True, False], indirect=True)
+def test_streamable_http(mcp_url, mode, request):
     async def verify():
         async with (
             httpx2.AsyncClient(
                 headers={"Authorization": f"Bearer {TEST_TOKEN}"}
+                if request.node.callspec.params["mcp_url"] else {}
             ) as http_client,
             Client(
                 streamable_http_client(mcp_url, http_client=http_client),
@@ -125,7 +131,7 @@ def test_health_check_is_public(mcp_url):
 
 @pytest.mark.parametrize("token", [None, "", "   "])
 def test_server_refuses_to_start_without_a_token(token):
-    env = os.environ.copy()
+    env = {**os.environ, "MCP_AUTH_ENABLED": "true"}
     if token is None:
         env.pop("MCP_AUTH_TOKEN", None)
     else:

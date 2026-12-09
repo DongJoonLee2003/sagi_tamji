@@ -40,15 +40,21 @@ def health(_: Request) -> JSONResponse:
 
 
 def create_app(host: str = "127.0.0.1") -> ASGIApp:
+    app = server.streamable_http_app(host=host)
+    app.add_route("/health", health, methods=["GET"])
+
+    enabled = os.getenv("MCP_AUTH_ENABLED", "false").strip().lower()
+    if enabled == "false":
+        return app
+    if enabled != "true":
+        raise SystemExit("Set MCP_AUTH_ENABLED to true or false.")
+
     token = os.environ.get("MCP_AUTH_TOKEN", "")
     if not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token):
         raise SystemExit(
             "Set MCP_AUTH_TOKEN to a non-empty, valid Bearer token before starting."
         )
     expected = token.encode("ascii")
-
-    app = server.streamable_http_app(host=host)
-    app.add_route("/health", health, methods=["GET"])
 
     async def authenticated_app(scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and scope["path"] != "/health":
