@@ -1,0 +1,9 @@
+*
+!server.py
+!schemas.py
+!repository.py
+!pyproject.toml
+!uv.lock
+!data/
+data/*
+!data/SafeTalk_*_DB_87.xlsx
