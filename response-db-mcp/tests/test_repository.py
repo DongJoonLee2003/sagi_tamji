@@ -58,11 +58,8 @@ def test_cache_and_recovery(tmp_path):
     asyncio.run(verify())
 
 
-@pytest.mark.parametrize("token", [None, "", "bad token"])
-def test_required_token(monkeypatch, token):
-    monkeypatch.delenv("MCP_AUTH_TOKEN", raising=False)
-    if token is not None:
-        monkeypatch.setenv("MCP_AUTH_TOKEN", token)
+def test_invalid_token(monkeypatch):
+    monkeypatch.setenv("MCP_AUTH_TOKEN", "bad token")
     with pytest.raises(SystemExit, match="MCP_AUTH_TOKEN"):
         create_app("127.0.0.1")
 

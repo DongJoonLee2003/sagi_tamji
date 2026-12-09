@@ -8,44 +8,62 @@ Python 3.12와 MCP SDK 2.3 기반의 읽기 전용 Streamable HTTP 서버입니�
 
 ```sh
 uv sync --locked
-export MCP_AUTH_TOKEN="$(openssl rand -hex 32)"
 uv run --locked python -m server
 ```
 
-클라이언트에서 같은 토큰을 사용해 `http://127.0.0.1:8002/mcp`에
-`Authorization: Bearer <토큰>` 헤더를 보냅니다. 예시 명령은 실행할 때마다
-새 토큰을 만듭니다. 운영 환경에서는 서버와 클라이언트에 동일한 값을 주입합니다.
+MCP_AUTH_TOKEN을 생략하거나 빈 값으로 두면 서버에 접근할 수 있는 누구나 도구를 호출할 수 있습니다.
+인증을 사용하려면 실행 전에 서버에 토큰을 설정하고 클라이언트에 같은 값을 전달합니다.
 환경변수는 프로세스에서 읽습니다. .env 파일을 쓰려면 .env.example을 복사해 값을 채우고
 `uv run --env-file .env python -m server`로 실행합니다.
 
 | 환경변수 | 기본값 및 역할 |
 | --- | --- |
-| MCP_AUTH_TOKEN | 필수 Bearer 토큰 |
+| MCP_AUTH_TOKEN | 선택 Bearer 토큰 |
 | SAFETALK_HOST | 로컬 127.0.0.1, 컨테이너 0.0.0.0 |
 | SAFETALK_PORT | 8002 |
 | RESPONSE_DB_PATH | 로컬 data/SafeTalk_피해대응_DB_87.xlsx, 컨테이너 /app/data/db.xlsx |
 | RESPONSE_SUMMARY_PATH | 로컬 Excel과 같은 폴더의 action_summary.json, 컨테이너 /app/cache/action_summary.json |
 
-## 도구
+## MCP 도구 사용법
 
-| 이름 | 입력 예시 | 결과 |
+MCP 클라이언트에서 **Streamable HTTP**로 `http://127.0.0.1:8002/mcp`에 연결합니다.
+서버에 토큰을 설정한 경우에만 `Authorization: Bearer <MCP_AUTH_TOKEN 값>` 헤더를 설정합니다.
+
+먼저 `list_response_actions`로 상황에 맞는 `action_id`를 찾고, 필요한 상세 도구에 전달합니다.
+
+| 도구 | 기능과 주요 응답 | 입력 예시 |
 | --- | --- | --- |
-| list_response_actions | `{}` 또는 `{"categories":["A","B"]}` | actions 요약과 invalid_categories |
-| get_response_actions | `{"action_ids":["B02","B09"]}` | actions 상세 |
-| get_response_agencies | `{"action_ids":["B02","B09"]}` | agencies와 service_ids_by_action |
-| get_response_sources | `{"action_ids":["B02","B09"]}` | sources와 evidence_by_action |
+| `list_response_actions` | 행동 요약과 적용·제외 조건 조회 · `actions` | `{}` 전체 또는 `{"categories":["A","B"]}` |
+| `get_response_actions` | 대응 절차, 서류, 기한, 법적 근거 조회 · `actions` | `{"action_ids":["B02","B09"]}` |
+| `get_response_agencies` | 담당 기관, 전화번호, 운영시간, URL 조회 · `agencies` | `{"action_ids":["B02"]}` |
+| `get_response_sources` | 공식 문서, 근거 위치, URL, 확인일 조회 · `sources` | `{"action_ids":["B02"]}` |
 
-상세 조회는 중복 ID를 합치고 invalid_action_ids에 미등록 ID를 반환합니다.
-등록된 행동에 연결된 창구가 없으면 해당 행동의 목록은 비어 있습니다.
-source_id가 없는 근거도 유지합니다. 빈 배열은 입력 오류입니다.
+- **선택** `categories`는 대분류 A~H 중 하나 이상을 담은 문자열 배열입니다.
+- **필수** 상세 도구 3개는 `action_ids`에 행동 ID를 한 개 이상 배열로 받습니다. 빈 배열은 입력 오류입니다.
+
+### 호출 예시
+
+연결한 MCP 클라이언트에서 `tools/call`을 호출할 때 아래 값을 `params`로 전달합니다.
+
+```json
+{
+  "name": "get_response_actions",
+  "arguments": {"action_ids": ["B02", "B09"]}
+}
+```
+
+응답의 `result.structuredContent`에서 결과를 읽습니다. 잘못된 분류나 ID는
+`invalid_categories` 또는 `invalid_action_ids`에 표시되며 유효한 항목은 함께 반환됩니다.
+행동별 기관은 `service_ids_by_action`, 근거는 `evidence_by_action`에서 찾습니다.
+기관 목록이 비어 있으면 해당 행동에 등록된 창구가 없다는 뜻입니다.
 
 ## Docker
 
-위에서 설정한 MCP_AUTH_TOKEN을 전달합니다.
+인증을 사용하려면 호스트에서 토큰을 설정하고 아래 docker run 명령에 `-e MCP_AUTH_TOKEN`을 이미지 이름 앞에 추가합니다.
 
 ```sh
 docker build -t safetalk-response-db .
-docker run --rm -p 127.0.0.1:8002:8002 -e MCP_AUTH_TOKEN safetalk-response-db
+docker run --rm -p 127.0.0.1:8002:8002 safetalk-response-db
 ```
 
 기본 이미지는 빌드 시점의 Excel을 포함합니다. 실행 중 교체하려면

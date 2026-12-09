@@ -147,11 +147,8 @@ def health(_: Request) -> JSONResponse:
 
 def create_app(host: str) -> ASGIApp:
     token = os.environ.get("MCP_AUTH_TOKEN", "")
-    if not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token):
-        raise SystemExit(
-            "Set MCP_AUTH_TOKEN to a non-empty, valid Bearer token before starting."
-        )
-    expected = token.encode("ascii")
+    if token and not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token):
+        raise SystemExit("MCP_AUTH_TOKEN must be a valid Bearer token when set.")
 
     path = Path(os.getenv("RESPONSE_DB_PATH") or WORKBOOK).expanduser()
     output = os.getenv("RESPONSE_SUMMARY_PATH")
@@ -169,6 +166,11 @@ def create_app(host: str) -> ASGIApp:
     app = build_server(cache).streamable_http_app(host=host)
     app.add_route("/ready", ready, methods=["GET"])
     app.add_route("/health", health, methods=["GET"])
+
+    if not token:
+        return app
+
+    expected = token.encode("ascii")
 
     async def authenticated_app(scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and scope["path"] not in {"/health", "/ready"}:

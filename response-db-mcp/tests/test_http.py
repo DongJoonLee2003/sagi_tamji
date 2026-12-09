@@ -21,15 +21,19 @@ HOST = "127.0.0.1"
 TEST_TOKEN = secrets.token_urlsafe(32)
 
 
-@pytest.fixture(scope="module")
-def mcp_url(tmp_path_factory):
+@pytest.fixture(scope="function")
+def mcp_url(tmp_path_factory, request):
     with socket.socket() as listener:
         listener.bind((HOST, 0))
         port = listener.getsockname()[1]
 
     log_path = tmp_path_factory.mktemp("safetalk") / "server.log"
     env = {**os.environ, "SAFETALK_HOST": HOST, "SAFETALK_PORT": str(port)}
-    env["MCP_AUTH_TOKEN"] = TEST_TOKEN
+    token = getattr(request, "param", TEST_TOKEN)
+    if token is None:
+        env.pop("MCP_AUTH_TOKEN", None)
+    else:
+        env["MCP_AUTH_TOKEN"] = token
     path = log_path.with_suffix(".xlsx")
     shutil.copyfile(WORKBOOK, path)
     env["RESPONSE_SUMMARY_PATH"] = str(log_path.parent / "cache" / "actions.json")
@@ -162,3 +166,18 @@ def test_readiness_recovery(mcp_url):
     finally:
         path.write_bytes(previous)
     assert httpx2.get(base + "/ready").status_code == 200
+
+
+@pytest.mark.parametrize("mcp_url", [None, ""], indirect=True)
+def test_without_token(mcp_url):
+    url, _ = mcp_url
+
+    async def verify():
+        async with Client(
+            streamable_http_client(url), read_timeout_seconds=5
+        ) as client:
+            result = await client.call_tool("list_response_actions", {})
+            assert not result.is_error
+            assert len(result.structured_content["actions"]) == 87
+
+    asyncio.run(asyncio.wait_for(verify(), timeout=15))
