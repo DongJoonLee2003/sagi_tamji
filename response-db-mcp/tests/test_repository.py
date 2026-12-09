@@ -80,7 +80,7 @@ def test_first_load_and_read_only_input(tmp_path):
         path = source / "db.xlsx"
         output = tmp_path / "cache" / "summary.json"
         cache = RepositoryCache(path, output)
-        with pytest.raises(ToolError):
+        with pytest.raises(ToolError, match="찾을 수 없습니다"):
             await cache.get()
         shutil.copyfile(WORKBOOK, path)
         source.chmod(0o555)
@@ -92,3 +92,14 @@ def test_first_load_and_read_only_input(tmp_path):
             source.chmod(0o755)
 
     asyncio.run(verify())
+
+
+def test_unwritable_summary_keeps_queries_available(tmp_path, caplog):
+    output = tmp_path / "action_summary.json"
+    output.mkdir()
+    cache = RepositoryCache(WORKBOOK, output)
+    db = asyncio.run(cache.get())
+    assert len(db.summary) == 87
+    assert db.actions["B02"].steps
+    assert not cache.stale
+    assert "요약 JSON 저장 실패" in caplog.text

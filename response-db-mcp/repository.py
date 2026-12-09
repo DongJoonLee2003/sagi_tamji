@@ -1,4 +1,5 @@
 import json
+import logging
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -79,9 +80,15 @@ class Repository:
             for a in self.actions.values()
         ]
         self.categories = {a.category for a in self.summary}
-        write_summary(
-            summary_path or path.with_name("action_summary.json"), self.summary
-        )
+        output = summary_path or path.with_name("action_summary.json")
+        try:
+            write_summary(output, self.summary)
+        except (OSError, ValueError) as exc:
+            logging.getLogger(__name__).warning(
+                "요약 JSON 저장 실패 (%s), 메모리 조회 유지: %s",
+                type(exc).__name__,
+                output,
+            )
 
     def select(self, ids):
         valid, invalid = [], []

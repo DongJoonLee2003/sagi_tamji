@@ -47,15 +47,20 @@ class RepositoryCache:
                 # Workbook parsers may raise different errors during a partial save.
                 if not self.stale:
                     logging.getLogger(__name__).warning(
-                        "DB 갱신 실패 (%s), 기존 캐시 사용 가능: %s",
+                        "Excel DB 갱신 실패 (%s), 경로: %s, 기존 캐시 사용 가능: %s",
                         type(exc).__name__,
+                        self.path,
                         self.snapshot is not None,
                     )
                 self.stale = True
                 if self.snapshot is None:
-                    raise ToolError(
-                        "피해 대응 DB를 불러올 수 없습니다. 파일과 요약 저장 경로를 확인하세요."
-                    ) from exc
+                    if isinstance(exc, FileNotFoundError):
+                        message = "피해 대응 Excel 파일을 찾을 수 없습니다."
+                    elif isinstance(exc, PermissionError):
+                        message = "피해 대응 Excel 파일을 읽을 권한이 없습니다."
+                    else:
+                        message = "피해 대응 Excel을 읽거나 검증하지 못했습니다."
+                    raise ToolError(message) from exc
             else:
                 self.stale = False
             return self.snapshot
@@ -150,7 +155,10 @@ def create_app(host: str) -> ASGIApp:
     if token and not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token):
         raise SystemExit("MCP_AUTH_TOKEN must be a valid Bearer token when set.")
 
-    path = Path(os.getenv("RESPONSE_DB_PATH") or WORKBOOK).expanduser()
+    configured = os.getenv("RESPONSE_DB_PATH")
+    path = Path(configured).expanduser() if configured else WORKBOOK
+    if not configured and not path.exists() and path.with_name("db.xlsx").is_file():
+        path = path.with_name("db.xlsx")
     output = os.getenv("RESPONSE_SUMMARY_PATH")
     cache = RepositoryCache(path, Path(output).expanduser() if output else None)
 
