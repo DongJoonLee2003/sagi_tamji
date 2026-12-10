@@ -16,7 +16,7 @@ from schemas import (
     SearchStatus,
 )
 from services.query_builder import build_query, prepare_terms
-from services.result_processor import process_results
+from services.result_processor import ranked_results
 
 
 @dataclass(frozen=True)
@@ -94,10 +94,15 @@ async def search(client: httpx.AsyncClient, plan: SearchPlan) -> SearchResponse:
     status: SearchStatus = "success"
     if errors:
         status = "partial_success" if searched else "failure"
+    query = build_query(plan.purpose, terms)
+    rows, total = ranked_results(batches, plan.max_results_per_platform, query)
     return SearchResponse(
-        query=build_query(plan.purpose, terms),
+        query=query,
         status=status,
         searched_platforms=list(dict.fromkeys(searched)),
-        results=process_results(batches, plan.max_results_per_platform),
+        results=rows,
+        total_count=total,
+        returned_count=len(rows),
+        truncated=len(rows) < total,
         errors=errors,
     )

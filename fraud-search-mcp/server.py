@@ -12,6 +12,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from budget import bounded
+from services.output import search_output
 from config import server_address
 from tools.entity_reports import search_entity_reports
 from tools.official_warnings import search_official_warnings
@@ -29,7 +31,7 @@ async def search_lifespan(
 server = MCPServer("SafeTalk", version="0.1.0", lifespan=search_lifespan)
 for tool in (search_similar_cases, search_entity_reports, search_official_warnings):
     server.add_tool(
-        tool,
+        bounded(tool, search_output),
         structured_output=True,
         annotations=ToolAnnotations(read_only_hint=True, open_world_hint=True),
     )

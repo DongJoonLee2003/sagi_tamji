@@ -48,7 +48,7 @@ class SearchResult(BaseModel):
     url: AnyHttpUrl
     published_at: date | datetime | None = None
     content_type: Literal["snippet", "citation", "original", "generated_summary"]
-    retrieval_method: Literal["search_api", "x_search"]
+    retrieval_method: Literal["search_api", "x_search"] | None = None
     source: NaverSource | None = None
 
 
@@ -72,6 +72,9 @@ class SearchFailure(SearchError):
 
 
 class SearchResponse(BaseModel):
+    total_count: int = 0
+    returned_count: int = 0
+    truncated: bool = False
     query: str
     status: SearchStatus
     searched_platforms: list[Platform]

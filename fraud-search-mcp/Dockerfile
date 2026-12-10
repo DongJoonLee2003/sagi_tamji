@@ -13,7 +13,7 @@ ENV PYTHONUNBUFFERED=1 \
     SAFETALK_PORT=8000
 
 COPY --from=dependencies /app/.venv /app/.venv
-COPY config.py schemas.py server.py ./
+COPY budget.py config.py schemas.py server.py ./
 COPY providers/ ./providers/
 COPY services/ ./services/
 COPY tools/ ./tools/
