@@ -11,7 +11,7 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     RESPONSE_DB_PATH=/app/data/db.xlsx \
     RESPONSE_SUMMARY_PATH=/app/cache/action_summary.json
 COPY --from=dependencies /app/.venv /app/.venv
-COPY server.py repository.py schemas.py ./
+COPY budget.py server.py repository.py schemas.py ./
 COPY data/ /app/data/
 RUN mv /app/data/SafeTalk_*_DB_87.xlsx /app/data/db.xlsx
 RUN mkdir /app/cache && chown 10001:10001 /app/cache

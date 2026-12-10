@@ -98,7 +98,22 @@ def test_streamable_http(mcp_url, mode):
             async def call(name, args):
                 result = await client.call_tool(name, args)
                 assert not result.is_error, result.content
-                return result.structured_content
+                page = result.structured_content
+                assert (
+                    len(result.model_dump_json(by_alias=True, exclude_none=True)) < 5000
+                )
+                if page["next_offset"] is not None:
+                    rest = await call(name, dict(args, offset=page["next_offset"]))
+                    for key in ("actions", "agencies", "sources"):
+                        if key in page:
+                            if key == "actions":
+                                page[key].extend(rest[key])
+                            else:
+                                page[key].update(rest[key])
+                    for key in ("service_ids_by_action", "evidence_by_action"):
+                        for aid, items in rest.get(key, {}).items():
+                            page[key].setdefault(aid, []).extend(items)
+                return page
 
             catalog = await call("list_response_actions", {})
             assert len(catalog["actions"]) == 87

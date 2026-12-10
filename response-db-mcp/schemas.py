@@ -89,12 +89,25 @@ class ServiceLink(Row):
     service_id: Text
 
 
-class Catalog(BaseModel):
-    actions: list[Summary]
+class Page(BaseModel):
+    total_count: int = 0
+    returned_count: int = 0
+    truncated: bool = False
+    next_offset: int | None = None
+
+
+class Listing(BaseModel):
+    action_id: Text
+    category: Text
+    action: Text
+
+
+class Catalog(Page):
+    actions: list[Listing]
     invalid_categories: list[str]
 
 
-class Lookup(BaseModel):
+class Lookup(Page):
     invalid_action_ids: list[str]
 
 

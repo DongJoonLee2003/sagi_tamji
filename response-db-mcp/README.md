@@ -33,13 +33,19 @@ MCP 클라이언트에서 **Streamable HTTP**로 `http://127.0.0.1:8002/mcp`에 
 
 | 도구 | 기능과 주요 응답 | 입력 예시 |
 | --- | --- | --- |
-| `list_response_actions` | 행동 요약과 적용·제외 조건 조회 · `actions` | `{}` 전체 또는 `{"categories":["A","B"]}` |
-| `get_response_actions` | 대응 절차, 서류, 기한, 법적 근거 조회 · `actions` | `{"action_ids":["B02","B09"]}` |
+| `list_response_actions` | 행동 ID, 대분류 코드, 행동명 조회 · `actions` | `{}` 전체 또는 `{"categories":["A","B"]}` |
+| `get_response_actions` | 적용·제외 조건, 대응 절차, 서류, 기한, 법적 근거 조회 · `actions` | `{"action_ids":["B02","B09"]}` |
 | `get_response_agencies` | 담당 기관, 전화번호, 운영시간, URL 조회 · `agencies` | `{"action_ids":["B02"]}` |
 | `get_response_sources` | 공식 문서, 근거 위치, URL, 확인일 조회 · `sources` | `{"action_ids":["B02"]}` |
 
 - **선택** `categories`는 대분류 A~H 중 하나 이상을 담은 문자열 배열입니다.
 - **필수** 상세 도구 3개는 `action_ids`에 행동 ID를 한 개 이상 배열로 받습니다. 빈 배열은 입력 오류입니다.
+
+### 페이지 처리
+
+네 도구 모두 첫 호출은 기존 인자를 사용합니다. `next_offset`이 숫자이면 같은 인자에 해당 값을 `offset`으로 추가해 다음 페이지를 조회합니다. `next_offset`이 null이면 종료합니다. `truncated`는 마지막 페이지에서도 참일 수 있습니다.
+
+`total_count`와 `returned_count`는 전체 및 현재 페이지의 건수입니다. 목록과 상세는 행동 단위이며, 기관과 근거는 연결 건수 기준입니다. 연결이 없는 행동도 빈 배열 한 건으로 계산합니다. 같은 행동의 연결 배열은 페이지 순서대로 이어 붙이고 기관·출처 사전은 ID별로 병합합니다. 잘못된 입력값 목록은 최대 300자까지만 표시합니다.
 
 ### 호출 예시
 

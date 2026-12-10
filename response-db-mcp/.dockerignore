@@ -1,5 +1,6 @@
 *
 !server.py
+!budget.py
 !schemas.py
 !repository.py
 !pyproject.toml

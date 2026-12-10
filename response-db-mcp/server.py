@@ -15,8 +15,20 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from typing import Annotated
+from pydantic import Field
+from budget import bounded, database_output
 from repository import WORKBOOK, Repository
 from schemas import Catalog, Contacts, Details, References, Selection
+
+
+Offset = Annotated[
+    int,
+    Field(
+        ge=0,
+        description="다음 페이지는 같은 인자에 next_offset을 offset으로 전달. null까지 반복하고 행동별 연결 목록은 합칩니다.",
+    ),
+]
 
 
 class RepositoryCache:
@@ -67,13 +79,17 @@ class RepositoryCache:
 
 
 async def list_response_actions(
-    ctx: Context[RepositoryCache], categories: Selection | None = None
+    ctx: Context[RepositoryCache],
+    categories: Selection | None = None,
+    offset: Offset = 0,
 ) -> Catalog:
     """전체 또는 지정한 대분류의 행동 요약을 원본 순서대로 조회합니다."""
     db = await ctx.request_context.lifespan_context.get()
     return Catalog(
         actions=[
-            a for a in db.summary if categories is None or a.category in categories
+            dict(action_id=a.action_id, category=a.category, action=a.action)
+            for a in db.summary
+            if categories is None or a.category in categories
         ],
         invalid_categories=[
             c for c in dict.fromkeys(categories or []) if c not in db.categories
@@ -82,7 +98,7 @@ async def list_response_actions(
 
 
 async def get_response_actions(
-    ctx: Context[RepositoryCache], action_ids: Selection
+    ctx: Context[RepositoryCache], action_ids: Selection, offset: Offset = 0
 ) -> Details:
     """선택한 행동의 조건, 절차, 서류, 기한과 법적 근거를 조회합니다."""
     db = await ctx.request_context.lifespan_context.get()
@@ -93,7 +109,7 @@ async def get_response_actions(
 
 
 async def get_response_agencies(
-    ctx: Context[RepositoryCache], action_ids: Selection
+    ctx: Context[RepositoryCache], action_ids: Selection, offset: Offset = 0
 ) -> Contacts:
     """행동별 서비스 ID와 창구 연락처를 조회합니다. 빈 목록은 연결 창구가 없음을 뜻합니다."""
     db = await ctx.request_context.lifespan_context.get()
@@ -107,7 +123,7 @@ async def get_response_agencies(
 
 
 async def get_response_sources(
-    ctx: Context[RepositoryCache], action_ids: Selection
+    ctx: Context[RepositoryCache], action_ids: Selection, offset: Offset = 0
 ) -> References:
     """행동별 근거와 출처를 조회합니다. 출처 ID가 비어 있는 근거도 포함합니다."""
     db = await ctx.request_context.lifespan_context.get()
@@ -139,7 +155,7 @@ def build_server(cache):
         get_response_sources,
     ):
         server.add_tool(
-            tool,
+            bounded(tool, database_output),
             structured_output=True,
             annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
         )
