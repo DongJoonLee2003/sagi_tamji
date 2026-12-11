@@ -1,4 +1,4 @@
-
+import uuid
 import os
 import asyncio
 import httpx
@@ -31,7 +31,7 @@ async def health_check():
     return {"status": "ok", "service": "ANSIMTALK"}
 
 
-async def analyze(message):
+async def analyze(message, session_id):
     async with httpx.AsyncClient(timeout=48) as client:
         response = await client.post(
             AGENT_URL,
@@ -39,7 +39,10 @@ async def analyze(message):
                 "x-api-key": API_KEY,
                 "Content-Type": "application/json"
             },
-            json={"input_value": message}
+            json={
+                "input_value": message,
+                "session_id": session_id
+            }
         )
 
         response.raise_for_status()
@@ -48,10 +51,10 @@ async def analyze(message):
         return data["outputs"][0]["outputs"][0]["results"]["message"]["text"]
 
 
-async def send_callback(message, callback_url):
+async def send_callback(message, callback_url, session_id):
     try:
         reply = await asyncio.wait_for(
-            analyze(message), timeout=48
+            analyze(message, session_id), timeout=48
         )
     except Exception:
         reply = (
@@ -76,6 +79,18 @@ async def kakao_skill(
 
     message = user_request.get("utterance", "").strip()
     callback_url = user_request.get("callbackUrl")
+    user_id = user_request.get("user", {}).get("id")
+
+    if not user_id:
+        return kakao_response(
+            "사용자 정보를 확인할 수 없습니다."
+        )
+
+    session_id = str(
+        uuid.uuid5(uuid.NAMESPACE_URL, "ansimtalk:" + user_id)
+    )
+
+
 
     if not message:
         return kakao_response(
@@ -95,7 +110,7 @@ async def kakao_skill(
             return kakao_response("콜백 주소를 확인할 수 없습니다.")
 
         background_tasks.add_task(
-            send_callback, message, callback_url
+            send_callback, message, callback_url, session_id
         )
 
         return {
