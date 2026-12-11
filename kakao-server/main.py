@@ -1,4 +1,5 @@
 import uuid
+import re
 import os
 import asyncio
 import httpx
@@ -10,21 +11,60 @@ app = FastAPI(title="ANSIMTALK Kakao Server")
 AGENT_URL = os.getenv("AGENT_URL")
 API_KEY = os.getenv("AGENTBUILDER_API_KEY")
 
+def extract_images(text):
+    pattern = r"!\[([^\]]*)\]\((https://[^)\s]+)\)"
+    images = []
+
+    for alt, url in re.findall(pattern, text):
+        if url.startswith(
+            "https://raw.githubusercontent.com/"
+            "DongJoonLee2003/sagi_tamji/"
+            "assets/ecrm-guide-images/"
+        ):
+            images.append({
+                "altText": alt,
+                "imageUrl": url
+            })
+
+    clean_text = re.sub(pattern, "", text).strip()
+
+    return clean_text, images
 
 def kakao_response(text):
-    text = text.replace("**", "")
-    chunks = [text[i:i+1000] for i in range(0, len(text), 1000)]
+    clean_text, images = extract_images(text)
+    clean_text = clean_text.replace("**", "")
+
+    if images:
+        outputs = [
+            {
+                "simpleText": {
+                    "text": clean_text[:1000]
+                }
+            }
+        ]
+
+        for image in images[:2]:
+            outputs.append({
+                "simpleImage": image
+            })
+
+    else:
+        chunks = [
+            clean_text[i:i+1000]
+            for i in range(0, len(clean_text), 1000)
+        ]
+
+        outputs = [
+            {"simpleText": {"text": chunk}}
+            for chunk in chunks[:3]
+        ]
 
     return {
         "version": "2.0",
         "template": {
-            "outputs": [
-                {"simpleText": {"text": chunk}}
-                for chunk in chunks[:3]
-            ]
+            "outputs": outputs
         }
     }
-
 
 @app.get("/")
 async def health_check():
