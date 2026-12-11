@@ -1,8 +1,10 @@
 import uuid
 import re
 import os
+import time
 import asyncio
 import httpx
+
 from fastapi import FastAPI, Request, BackgroundTasks
 from urllib.parse import urlparse
 
@@ -11,64 +13,241 @@ app = FastAPI(title="ANSIMTALK Kakao Server")
 AGENT_URL = os.getenv("AGENT_URL")
 API_KEY = os.getenv("AGENTBUILDER_API_KEY")
 
-def extract_images(text):
-    pattern = r"!\[([^\]]*)\]\((https://[^)\s]+)\)"
-    images = []
+# 사용자별 신고 안내 진행 상태
+GUIDES = {}
+GUIDE_TTL = 1800
+MAX_GUIDES = 200
 
-    for alt, url in re.findall(pattern, text):
-        if url.startswith(
-            "https://raw.githubusercontent.com/"
-            "DongJoonLee2003/sagi_tamji/"
-            "assets/ecrm-guide-images/"
-        ):
-            images.append({
-                "altText": alt,
-                "imageUrl": url
-            })
+IMAGE_PREFIX = (
+    "https://raw.githubusercontent.com/"
+    "DongJoonLee2003/sagi_tamji/"
+    "assets/ecrm-guide-images/"
+)
 
-    clean_text = re.sub(pattern, "", text).strip()
+IMAGE_PATTERN = re.compile(
+    r"!\[([^\]]*)\]\((https://[^)\s]+)\)"
+)
 
-    return clean_text, images
+NEXT = "신고 다음 단계"
+PREV = "신고 이전 단계"
+END = "신고 안내 종료"
+
+
+def allowed_image(url):
+    parsed = urlparse(url)
+
+    return (
+        url.startswith(IMAGE_PREFIX)
+        and parsed.scheme == "https"
+        and parsed.netloc == "raw.githubusercontent.com"
+        and "%" not in parsed.path
+        and "\\" not in parsed.path
+        and ".." not in parsed.path.split("/")
+        and not parsed.query
+        and not parsed.fragment
+        and parsed.path.lower().endswith(
+            (".jpg", ".jpeg", ".png")
+        )
+    )
+
+
+def split_text(text, limit=900):
+    chunks = []
+    text = text.strip()
+
+    while len(text) > limit:
+        cut = text.rfind("\n", 0, limit)
+
+        if cut < 1:
+            cut = text.rfind(" ", 0, limit)
+
+        if cut < 1:
+            cut = limit
+
+        chunks.append(text[:cut].strip())
+        text = text[cut:].strip()
+
+    if text:
+        chunks.append(text)
+
+    return chunks
+
 
 def kakao_response(text):
-    clean_text, images = extract_images(text)
-    clean_text = clean_text.replace("**", "")
-
-    if images:
-        outputs = [
-            {
-                "simpleText": {
-                    "text": clean_text[:1000]
-                }
-            }
-        ]
-
-        for image in images[:2]:
-            outputs.append({
-                "simpleImage": image
-            })
-
-    else:
-        chunks = [
-            clean_text[i:i+1000]
-            for i in range(0, len(clean_text), 1000)
-        ]
-
-        outputs = [
-            {"simpleText": {"text": chunk}}
-            for chunk in chunks[:3]
-        ]
+    text = text.replace("**", "")
+    chunks = split_text(text)
 
     return {
         "version": "2.0",
         "template": {
-            "outputs": outputs
+            "outputs": [
+                {"simpleText": {"text": chunk}}
+                for chunk in chunks[:3]
+            ] or [
+                {"simpleText": {
+                    "text": "다시 질문해 주세요."
+                }}
+            ]
         }
     }
 
+
+def parse_guide(text):
+    text = text.replace("**", "")
+
+    sections = re.split(
+        r"(?m)(?=^\s*#{1,6}\s*\d+\s*단계)",
+        text
+    )
+
+    pages = []
+    found_image = False
+
+    for section in sections:
+        images = []
+
+        for alt, url in IMAGE_PATTERN.findall(section):
+            if allowed_image(url):
+                found_image = True
+
+                images.append({
+                    "imageUrl": url,
+                    "altText": alt[:200] or "ECRM 안내 화면"
+                })
+
+        description = IMAGE_PATTERN.sub("", section)
+        description = re.sub(
+            r"(?m)^\s*#{1,6}\s*", "", description
+        ).strip()
+
+        chunks = split_text(description, 850)
+
+        if not chunks and images:
+            chunks = [
+                "아래 신고 안내 화면을 확인해 주세요."
+            ]
+
+        for i, chunk in enumerate(chunks):
+            pages.append({
+                "text": chunk,
+                "images": images[:2] if i == 0 else []
+            })
+
+        for i in range(2, len(images), 2):
+            group = images[i:i + 2]
+
+            heading = (
+                description.splitlines()[0][:100]
+                if description else "ECRM 신고 안내"
+            )
+
+            captions = "\n".join(
+                image["altText"] for image in group
+            )
+
+            pages.append({
+                "text": heading + "\n" + captions,
+                "images": group
+            })
+
+    return pages if found_image else []
+
+
+def save_guide(session_id, pages):
+    now = time.monotonic()
+
+    expired = [
+        key for key, value in GUIDES.items()
+        if now - value["updated"] > GUIDE_TTL
+    ]
+
+    for key in expired:
+        GUIDES.pop(key, None)
+
+    if len(GUIDES) >= MAX_GUIDES:
+        oldest = min(
+            GUIDES,
+            key=lambda key: GUIDES[key]["updated"]
+        )
+        GUIDES.pop(oldest, None)
+
+    GUIDES[session_id] = {
+        "pages": pages,
+        "index": 0,
+        "updated": now
+    }
+
+
+def guide_response(session_id):
+    guide = GUIDES.get(session_id)
+
+    if (
+        not guide
+        or time.monotonic() - guide["updated"] > GUIDE_TTL
+    ):
+        GUIDES.pop(session_id, None)
+
+        return kakao_response(
+            "신고 안내가 종료되었어요. "
+            "ECRM 신고 방법을 다시 요청해 주세요."
+        )
+
+    pages = guide["pages"]
+    index = guide["index"]
+    page = pages[index]
+
+    guide["updated"] = time.monotonic()
+
+    text = (
+        f"🛡️ ECRM 신고 안내\n"
+        f"안내 화면 {index + 1}/{len(pages)}\n\n"
+        + page["text"]
+    )
+
+    outputs = [
+        {"simpleText": {"text": text[:1000]}}
+    ]
+
+    for image in page["images"][:2]:
+        outputs.append({"simpleImage": image})
+
+    buttons = []
+
+    if index > 0:
+        buttons.append({
+            "label": "이전 단계",
+            "action": "message",
+            "messageText": PREV
+        })
+
+    if index < len(pages) - 1:
+        buttons.append({
+            "label": "다음 단계",
+            "action": "message",
+            "messageText": NEXT
+        })
+
+    buttons.append({
+        "label": "안내 종료",
+        "action": "message",
+        "messageText": END
+    })
+
+    return {
+        "version": "2.0",
+        "template": {
+            "outputs": outputs,
+            "quickReplies": buttons
+        }
+    }
+
+
 @app.get("/")
 async def health_check():
-    return {"status": "ok", "service": "ANSIMTALK"}
+    return {
+        "status": "ok",
+        "service": "ANSIMTALK"
+    }
 
 
 async def analyze(message, session_id):
@@ -88,25 +267,55 @@ async def analyze(message, session_id):
         response.raise_for_status()
         data = response.json()
 
-        return data["outputs"][0]["outputs"][0]["results"]["message"]["text"]
+        replies = []
+
+        for group in data.get("outputs", []):
+            for output in group.get("outputs", []):
+                result = output.get("results", {})
+                message_data = result.get("message", {})
+
+                if isinstance(message_data, dict):
+                    text = message_data.get("text", "")
+
+                    if text and text not in replies:
+                        replies.append(text)
+
+        if not replies:
+            raise ValueError("Empty agent response")
+
+        return "\n\n".join(replies)
 
 
-async def send_callback(message, callback_url, session_id):
+async def send_callback(
+    message, callback_url, session_id
+):
     try:
         reply = await asyncio.wait_for(
-            analyze(message, session_id), timeout=48
+            analyze(message, session_id),
+            timeout=48
         )
+
+        pages = parse_guide(reply)
+
+        if pages:
+            save_guide(session_id, pages)
+            payload = guide_response(session_id)
+        else:
+            payload = kakao_response(reply)
+
     except Exception:
-        reply = (
+        payload = kakao_response(
             "분석이 지연되고 있습니다. "
             "확인 전에는 송금하거나 링크를 누르지 마세요."
         )
 
     async with httpx.AsyncClient(timeout=5) as client:
-        await client.post(
+        response = await client.post(
             callback_url,
-            json=kakao_response(reply)
+            json=payload
         )
+
+        response.raise_for_status()
 
 
 @app.post("/kakao")
@@ -117,9 +326,15 @@ async def kakao_skill(
     data = await request.json()
     user_request = data.get("userRequest", {})
 
-    message = user_request.get("utterance", "").strip()
+    message = user_request.get(
+        "utterance", ""
+    ).strip()
+
     callback_url = user_request.get("callbackUrl")
-    user_id = user_request.get("user", {}).get("id")
+
+    user_id = user_request.get(
+        "user", {}
+    ).get("id")
 
     if not user_id:
         return kakao_response(
@@ -127,10 +342,48 @@ async def kakao_skill(
         )
 
     session_id = str(
-        uuid.uuid5(uuid.NAMESPACE_URL, "ansimtalk:" + user_id)
+        uuid.uuid5(
+            uuid.NAMESPACE_URL,
+            "ansimtalk:" + user_id
+        )
     )
 
+    # 신고 안내 버튼 처리
+    if message == END:
+        GUIDES.pop(session_id, None)
 
+        return kakao_response(
+            "신고 안내를 종료했어요.\n"
+            "추가로 궁금한 사항이 있으면 질문해 주세요.\n"
+            "실제 신고 접수는 ECRM에서 직접 진행해 주세요."
+        )
+
+    if message in (NEXT, PREV):
+        guide = GUIDES.get(session_id)
+
+        if (
+            not guide
+            or time.monotonic() - guide["updated"] > GUIDE_TTL
+        ):
+            GUIDES.pop(session_id, None)
+
+            return kakao_response(
+                "신고 안내가 만료되었어요. "
+                "신고 방법을 다시 요청해 주세요."
+            )
+
+        if message == NEXT:
+            guide["index"] = min(
+                guide["index"] + 1,
+                len(guide["pages"]) - 1
+            )
+
+        else:
+            guide["index"] = max(
+                guide["index"] - 1, 0
+            )
+
+        return guide_response(session_id)
 
     if not message:
         return kakao_response(
@@ -147,10 +400,15 @@ async def kakao_skill(
             or parsed.username
             or parsed.password
         ):
-            return kakao_response("콜백 주소를 확인할 수 없습니다.")
+            return kakao_response(
+                "콜백 주소를 확인할 수 없습니다."
+            )
 
         background_tasks.add_task(
-            send_callback, message, callback_url, session_id
+            send_callback,
+            message,
+            callback_url,
+            session_id
         )
 
         return {
