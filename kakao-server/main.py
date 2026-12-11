@@ -241,6 +241,73 @@ def guide_response(session_id):
         }
     }
 
+def carousel_guide_response(session_id):
+    guide = GUIDES.get(session_id)
+
+    if not guide:
+        return kakao_response(
+            "신고 안내를 다시 요청해 주세요."
+        )
+
+    pages = guide["pages"]
+    cards = []
+
+    # 사진과 설명을 캐러셀 카드로 구성
+    for index, page in enumerate(pages):
+        for image in page["images"]:
+            cards.append({
+                "title": f"신고 안내 {index + 1}/{len(pages)}",
+                "description": page["text"][:230],
+                "thumbnail": {
+                    "imageUrl": image["imageUrl"],
+                    "fixedRatio": True,
+                    "link": {
+                        "web": image["imageUrl"]
+                    }
+                }
+            })
+
+    # 사진이 없거나 제한을 초과하면 기존 방식 유지
+    if not cards or len(cards) > 10:
+        return guide_response(session_id)
+
+    # 전체 단계별 설명 보존
+    full_text = "\n\n".join(
+        page["text"] for page in pages
+    )
+    chunks = split_text(full_text)
+
+    # 설명이 너무 길면 기존 단계별 안내 유지
+    if len(chunks) > 2:
+        return guide_response(session_id)
+
+    return {
+        "version": "2.0",
+        "template": {
+            "outputs": [
+                {
+                    "simpleText": {
+                        "text": (
+                            "🛡️ ECRM 신고 안내\n"
+                            "아래 사진을 좌우로 넘겨주세요.\n"
+                            "사진을 누르면 크게 볼 수 있어요.\n\n"
+                            + chunks[0]
+                        ) if chunks else
+                        "🛡️ ECRM 신고 안내"
+                    }
+                },
+                {
+                    "carousel": {
+                        "type": "basicCard",
+                        "items": cards
+                    }
+                }
+            ] + [
+                {"simpleText": {"text": chunk}}
+                for chunk in chunks[1:]
+            ]
+        }
+    }
 
 @app.get("/")
 async def health_check():
@@ -299,7 +366,7 @@ async def send_callback(
 
         if pages:
             save_guide(session_id, pages)
-            payload = guide_response(session_id)
+            payload = carousel_guide_response(session_id)
         else:
             payload = kakao_response(reply)
 
