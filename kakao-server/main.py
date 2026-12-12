@@ -347,7 +347,33 @@ async def health_check():
     }
 
 
-async def analyze(message, session_id):
+def kakao_photo(value, *, image_param=False):
+    if not isinstance(value, str) or not value or any(c.isspace() for c in value):
+        return False
+    try:
+        url = urlparse(value)
+        host = url.hostname or ""
+        if (url.scheme != "https" or not host.endswith(".kakaocdn.net")
+                or url.port not in (None, 443) or url.username is not None
+                or not url.path.strip("/") or chr(92) in value):
+            return False
+    except ValueError:
+        return False
+    # Some Kakao photo URLs have no filename extension.
+    return (image_param or host == "secure.kakaocdn.net"
+            or bool(re.search(r"\.(?:jpe?g|png|webp|gif|heic)$", url.path, re.I)))
+
+
+def builder_payload(message, session_id, photo=None):
+    payload = {"input_value": message, "session_id": session_id}
+    if photo:
+        payload["file_path"] = [photo]
+        if not message or message == photo:
+            payload["input_value"] = "첨부한 사진 속 내용을 확인하고 사기 위험성을 분석해 주세요."
+    return payload
+
+
+async def analyze(message, session_id, photo=None):
     async with httpx.AsyncClient(timeout=48) as client:
         response = await client.post(
             AGENT_URL,
@@ -355,10 +381,7 @@ async def analyze(message, session_id):
                 "x-api-key": API_KEY,
                 "Content-Type": "application/json"
             },
-            json={
-                "input_value": message,
-                "session_id": session_id
-            }
+            json=builder_payload(message, session_id, photo)
         )
 
         response.raise_for_status()
@@ -384,11 +407,11 @@ async def analyze(message, session_id):
 
 
 async def send_callback(
-    message, callback_url, session_id
+    message, callback_url, session_id, photo=None
 ):
     try:
         reply = await asyncio.wait_for(
-            analyze(message, session_id),
+            analyze(message, session_id, photo),
             timeout=48
         )
 
@@ -423,9 +446,12 @@ async def kakao_skill(
     data = await request.json()
     user_request = data.get("userRequest", {})
 
-    message = user_request.get(
-        "utterance", ""
-    ).strip()
+    message = (user_request.get("utterance") or "").strip()
+    params = (data.get("action") or {}).get("params") or {}
+    photo = next((params.get(key) for key in ("image", "photo", "sys_image", "sys.image")
+                  if kakao_photo(params.get(key), image_param=True)), None)
+    if not photo and kakao_photo(message):
+        photo = message
 
     callback_url = user_request.get("callbackUrl")
 
@@ -482,7 +508,7 @@ async def kakao_skill(
 
         return guide_response(session_id)
 
-    if not message:
+    if not message and not photo:
         return kakao_response(
             "사기가 의심되는 문자 내용을 보내주세요."
         )
@@ -505,7 +531,8 @@ async def kakao_skill(
             send_callback,
             message,
             callback_url,
-            session_id
+            session_id,
+            photo
         )
 
         return {
