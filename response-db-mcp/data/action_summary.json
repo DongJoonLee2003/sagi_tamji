@@ -1,0 +1,785 @@
+[
+  {
+    "action_id": "A01",
+    "category": "A",
+    "category_name": "위험 확인 및 상황 평가",
+    "action": "의심 연락의 발신처 확인",
+    "incident_type": "사칭, 의심 전화·문자",
+    "applies_if": "기관·금융회사·지인이 보낸 것으로 보이는 연락",
+    "excludes_if": "수신번호 표기만으로 발신처 확인 불가"
+  },
+  {
+    "action_id": "A02",
+    "category": "A",
+    "category_name": "위험 확인 및 상황 평가",
+    "action": "문자·메신저 스미싱 여부 확인",
+    "incident_type": "의심 메시지",
+    "applies_if": "SMS·메신저 등 링크가 포함된 의심 메시지",
+    "excludes_if": "‘주의’는 분석 중일 수 있음. 금융 피해 확인 시 B01 병행"
+  },
+  {
+    "action_id": "A03",
+    "category": "A",
+    "category_name": "위험 확인 및 상황 평가",
+    "action": "본인 명의 금융거래 확인",
+    "incident_type": "개인정보 노출",
+    "applies_if": "명의도용 계좌·대출·카드가 의심됨",
+    "excludes_if": null
+  },
+  {
+    "action_id": "A04",
+    "category": "A",
+    "category_name": "위험 확인 및 상황 평가",
+    "action": "본인 명의 통신가입 확인",
+    "incident_type": "명의도용 의심",
+    "applies_if": "본인 모르게 휴대전화가 개통됐을 우려",
+    "excludes_if": null
+  },
+  {
+    "action_id": "A05",
+    "category": "A",
+    "category_name": "위험 확인 및 상황 평가",
+    "action": "사건 유형과 신고 경로 판단",
+    "incident_type": "피싱·파밍·스미싱·메모리해킹·몸캠피싱 등",
+    "applies_if": "사이버 사건 신고를 준비 중",
+    "excludes_if": "ECRM 분류만으로 특별법 환급 자격을 확정할 수 없음"
+  },
+  {
+    "action_id": "A06",
+    "category": "A",
+    "category_name": "위험 확인 및 상황 평가",
+    "action": "계정정보 유출 여부 조회",
+    "incident_type": "계정정보 노출",
+    "applies_if": "유출 여부 확인이 필요한 계정",
+    "excludes_if": null
+  },
+  {
+    "action_id": "B01",
+    "category": "B",
+    "category_name": "즉각적인 피해 차단",
+    "action": "사기이용계좌·계정 지급정지 요청",
+    "incident_type": "계좌이체·가상자산 이전",
+    "applies_if": "특별법 제2조제2호 가·나목의 송금·이체·이전 등으로 피해를 입은 경우",
+    "excludes_if": "재화·용역 제공 가장 제외, 대출 제공·알선·중개 가장 포함. 다·라목은 B02"
+  },
+  {
+    "action_id": "B02",
+    "category": "B",
+    "category_name": "즉각적인 피해 차단",
+    "action": "현금 전달 등 피해를 경찰에 신고해 지급정지 요청 경로 확인",
+    "incident_type": "대면 교부·출금 피해",
+    "applies_if": "특별법 제2조제2호 다·라목에 해당할 수 있는 경우",
+    "excludes_if": "피해자가 금융회사등에 직접 신청하는 가·나목 경로는 B01"
+  },
+  {
+    "action_id": "B03",
+    "category": "B",
+    "category_name": "즉각적인 피해 차단",
+    "action": "휴대전화 소액·콘텐츠 결제 차단",
+    "incident_type": "스미싱·휴대전화 결제",
+    "applies_if": "추가 결제 피해 우려 또는 예방",
+    "excludes_if": "이미 발생한 결제의 이의제기·취소는 G04"
+  },
+  {
+    "action_id": "B04",
+    "category": "B",
+    "category_name": "즉각적인 피해 차단",
+    "action": "본인계좌 일괄지급정지 신청",
+    "incident_type": "금융사기·추가 출금 우려",
+    "applies_if": "본인 명의 대상 계좌의 출금 피해가 발생했거나 우려되는 만 19세 이상 내국인(금융위 안내 기준)",
+    "excludes_if": "본인 대상 계좌만 지원. 타인 명의 사기이용계좌 지급정지는 B01"
+  },
+  {
+    "action_id": "B05",
+    "category": "B",
+    "category_name": "즉각적인 피해 차단",
+    "action": "카드 사용정지 요청",
+    "incident_type": "카드정보 유출·부정사용",
+    "applies_if": "카드정보 노출 또는 모르는 카드 결제가 확인된 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "C01",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "악성 앱과 설치파일 제거",
+    "incident_type": "스미싱·악성 앱",
+    "applies_if": "다운로드·설치 또는 감염이 의심되는 기기",
+    "excludes_if": "APK 절차는 Android 대상. 기기·OS별 메뉴 상이"
+  },
+  {
+    "action_id": "C02",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "노출된 신분증 재발급",
+    "incident_type": "신분증 정보 노출",
+    "applies_if": "신분증 사진이나 정보가 상대에게 전달된 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "C03",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "금융 인증수단 폐기·재발급",
+    "incident_type": "스미싱·인증수단 유출",
+    "applies_if": "감염 기기에서 금융거래를 했거나 인증서·보안카드 정보가 노출된 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "C04",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "개인정보 노출 사실 등록",
+    "incident_type": "개인정보 유출·명의도용",
+    "applies_if": "노출 정보가 금융 명의도용에 쓰일 우려",
+    "excludes_if": "일부 비대면 거래 제한 가능"
+  },
+  {
+    "action_id": "C05",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "명의도용 신규 통신가입 제한",
+    "incident_type": "개인정보 유출·명의도용",
+    "applies_if": "본인 명의의 신규 통신가입 차단이 필요한 경우",
+    "excludes_if": "기존 의심 회선 확인은 A04"
+  },
+  {
+    "action_id": "C06",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "주민등록번호 변경 신청 검토",
+    "incident_type": "주민등록번호 유출",
+    "applies_if": "주민등록번호 유출로 피해가 발생했거나 피해 우려를 입증할 수 있는 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "C07",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "본인확인 내역 조회",
+    "incident_type": "개인정보 유출",
+    "applies_if": "의심 가입·본인확인 이력을 확인할 필요가 있음",
+    "excludes_if": null
+  },
+  {
+    "action_id": "C08",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "개인정보 노출 등록 해제",
+    "incident_type": "금융 명의도용 예방",
+    "applies_if": "노출 등록의 해제 사유가 발생했거나 제한된 금융거래를 재개하려는 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "C09",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "개인정보 노출 등록·해제 이력 조회",
+    "incident_type": "금융 명의도용 예방",
+    "applies_if": "등록 또는 해제 상태를 확인하려는 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "C10",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "명의도용 회선 신고·해지 문의",
+    "incident_type": "통신 명의도용",
+    "applies_if": "본인 명의로 모르는 회선이 개통된 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "C11",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "주민등록증 분실신고",
+    "incident_type": "신분증 분실",
+    "applies_if": "실물 주민등록증을 분실한 경우",
+    "excludes_if": "모바일 주민등록증은 별도 경로. 사진 노출만 있는 경우는 C02 참고"
+  },
+  {
+    "action_id": "C12",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "노출된 카드 재발급",
+    "incident_type": "카드정보 노출",
+    "applies_if": "카드정보가 상대에게 노출된 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "C13",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "웹사이트 회원탈퇴 지원 요청",
+    "incident_type": "본인정보 노출",
+    "applies_if": "본인확인 이력에서 확인한 웹사이트의 탈퇴가 필요한 경우",
+    "excludes_if": "서비스 지원 대상 사이트에 한함"
+  },
+  {
+    "action_id": "D01",
+    "category": "D",
+    "category_name": "증거 및 증빙자료 확보",
+    "action": "경찰 신고용 증거 확보",
+    "incident_type": "사이버 사기·피싱·스미싱",
+    "applies_if": "피해 경위나 거래를 설명할 자료가 있는 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "D02",
+    "category": "D",
+    "category_name": "증거 및 증빙자료 확보",
+    "action": "사건사고사실확인원 발급 확인",
+    "incident_type": "파밍·금융피해·소액결제",
+    "applies_if": "금융회사등이나 통신사가 경찰 확인자료를 요구하거나 증빙이 필요한 경우",
+    "excludes_if": "금융 피해구제의 공통 법정 필수 서류와 기관 추가 요청 서류를 구분"
+  },
+  {
+    "action_id": "D03",
+    "category": "D",
+    "category_name": "증거 및 증빙자료 확보",
+    "action": "소비자 피해구제 증빙 준비",
+    "incident_type": "소비자-사업자 분쟁",
+    "applies_if": "계약·결제 또는 이의제기 사실을 입증해야 하는 경우",
+    "excludes_if": "입증이 곤란하거나 증빙 미제출 시 제외 가능"
+  },
+  {
+    "action_id": "E01",
+    "category": "E",
+    "category_name": "신고 및 제보",
+    "action": "사이버범죄 신고 접수",
+    "incident_type": "사이버 사기·해킹 등",
+    "applies_if": "형사처벌 대상 사이버범죄의 직접 피해자",
+    "excludes_if": "단순 환불·배송지연·개인 분쟁 등 민사 사안은 비접수. 대리인은 방문 또는 국민신문고 안내"
+  },
+  {
+    "action_id": "E02",
+    "category": "E",
+    "category_name": "신고 및 제보",
+    "action": "피싱·스미싱 의심 연락 제보",
+    "incident_type": "의심 전화·문자·메신저",
+    "applies_if": "피싱으로 의심되는 연락을 받은 경우",
+    "excludes_if": "긴급 피해 신고는 112 경로 병행"
+  },
+  {
+    "action_id": "E03",
+    "category": "E",
+    "category_name": "신고 및 제보",
+    "action": "의심 피싱사이트 신고",
+    "incident_type": "피싱 사이트",
+    "applies_if": "금융회사·공공기관 등을 사칭하는 의심 사이트를 확인한 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "E04",
+    "category": "E",
+    "category_name": "신고 및 제보",
+    "action": "개인정보 침해 신고",
+    "incident_type": "개인정보 침해",
+    "applies_if": "개인정보처리자로부터 권리·이익을 침해받은 당사자 또는 법정대리인",
+    "excludes_if": null
+  },
+  {
+    "action_id": "E05",
+    "category": "E",
+    "category_name": "신고 및 제보",
+    "action": "불법스팸 신고",
+    "incident_type": "불법스팸·광고성 연락",
+    "applies_if": "불법스팸으로 의심되는 문자나 연락을 받은 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "F01",
+    "category": "F",
+    "category_name": "상담 및 피해자 지원",
+    "action": "금융감독원 보이스피싱 피해 상담",
+    "incident_type": "보이스피싱·금융 명의도용",
+    "applies_if": "금융거래 피해 대응이나 개인정보 노출 등록 안내가 필요한 경우",
+    "excludes_if": "진행 중인 긴급 피해는 B01·B02 우선"
+  },
+  {
+    "action_id": "F02",
+    "category": "F",
+    "category_name": "상담 및 피해자 지원",
+    "action": "스미싱·악성 앱 기술 상담",
+    "incident_type": "스미싱·보안사고",
+    "applies_if": "메시지 판별, 악성 앱 처리, 스팸·개인정보침해 안내가 필요한 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "F03",
+    "category": "F",
+    "category_name": "상담 및 피해자 지원",
+    "action": "법률상담·소송구조 자격 확인",
+    "incident_type": "범죄피해·민사 회복",
+    "applies_if": "피해배상 또는 권리구제 상담 필요",
+    "excludes_if": "소송대리·구조는 별도 자격 심사"
+  },
+  {
+    "action_id": "F04",
+    "category": "F",
+    "category_name": "상담 및 피해자 지원",
+    "action": "소비자 피해구제 전 상담",
+    "incident_type": "소비자-사업자 분쟁",
+    "applies_if": "물품·서비스 이용에 따른 소비자 피해",
+    "excludes_if": "개인 간 거래·임금·영리활동 분쟁 등 접수 제외 요건 확인"
+  },
+  {
+    "action_id": "F05",
+    "category": "F",
+    "category_name": "상담 및 피해자 지원",
+    "action": "범죄피해자 지원 상담",
+    "incident_type": "범죄피해 후 지원",
+    "applies_if": "범죄피해자나 가족이 심리·경제·생활 지원 안내를 원하는 경우",
+    "excludes_if": "개별 지원 요건은 관할 기관 심사"
+  },
+  {
+    "action_id": "F06",
+    "category": "F",
+    "category_name": "상담 및 피해자 지원",
+    "action": "온라인 피해 담당기관 안내 요청",
+    "incident_type": "온라인 서비스 피해",
+    "applies_if": "관할이 불분명하거나 여러 기관에 걸친 온라인 피해",
+    "excludes_if": null
+  },
+  {
+    "action_id": "F07",
+    "category": "F",
+    "category_name": "상담 및 피해자 지원",
+    "action": "일반 금융민원 상담",
+    "incident_type": "금융 분야 피해·불만",
+    "applies_if": "은행·보험·증권 등 금융 관련 피해나 불만의 해결 경로가 필요한 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "F08",
+    "category": "F",
+    "category_name": "상담 및 피해자 지원",
+    "action": "피싱안심SOS 제보·대응 상담",
+    "incident_type": "피싱·스미싱 의심 또는 피해",
+    "applies_if": "의심 연락의 판별과 후속 대응, 제보 방법이 필요한 경우",
+    "excludes_if": "즉각 대응이 필요한 긴급 범죄 신고는 112"
+  },
+  {
+    "action_id": "F09",
+    "category": "F",
+    "category_name": "상담 및 피해자 지원",
+    "action": "금융피해자 긴급자금 지원 상담",
+    "incident_type": "금융사기 피해 후 생계 곤란",
+    "applies_if": "금융피해 후 긴급 생활안정자금 지원을 알아보려는 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "G01",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "금융회사등에 피해구제 서면 신청·보완",
+    "incident_type": "전기통신금융사기",
+    "applies_if": "법 제3조제1항 해당 피해. 긴급·부득이하면 전화 또는 구술로 선신청 가능",
+    "excludes_if": "다·라목 수사기관 요청 경로는 B02"
+  },
+  {
+    "action_id": "G02",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "채권소멸 공고 후 추가 피해구제 신청",
+    "incident_type": "전기통신금융사기",
+    "applies_if": "채권소멸절차 개시 공고 후 동일 사기이용계좌등에 관해 피해구제 신청이 필요한 경우",
+    "excludes_if": "이미 동일 건으로 피해구제를 신청한 경우 중복 제출 경로 아님"
+  },
+  {
+    "action_id": "G03",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "환급 결정·지급 확인",
+    "incident_type": "전기통신금융사기",
+    "applies_if": "피해구제를 신청했고 법정 환급 절차가 진행되는 경우",
+    "excludes_if": "환급 범위는 소멸채권 및 법정 배분 기준에 따름"
+  },
+  {
+    "action_id": "G04",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "스미싱 무단 소액결제 취소 요청",
+    "incident_type": "스미싱·휴대전화 결제",
+    "applies_if": "통신사 청구내역상 무단 모바일 결제가 확인된 경우",
+    "excludes_if": "통신사·결제사별 절차 상이. 취소·보상은 심사 결과에 따름"
+  },
+  {
+    "action_id": "G05",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "한국소비자원에 피해구제 신청",
+    "incident_type": "소비자-사업자 분쟁",
+    "applies_if": "선행 소비자상담 후 미해결된 물품·용역 관련 피해",
+    "excludes_if": "사업자 소재불명, 입증 불가, 개인 간·고용·영리 분쟁, 국가·지자체 제공 물품 등, 유사 조정 중·완료, 소송 중 등"
+  },
+  {
+    "action_id": "G06",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "소비자분쟁조정 절차 진행",
+    "incident_type": "소비자-사업자 분쟁",
+    "applies_if": "피해구제 합의 불성립 등 법정 조정 요건 충족",
+    "excludes_if": "조정 절차는 G05 처리기간과 별도"
+  },
+  {
+    "action_id": "G07",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "가해자 등에 대한 민사 청구 검토",
+    "incident_type": "범죄피해·민사 회복",
+    "applies_if": "특별법 환급 후 미회복 손해가 있거나 별도 청구 검토 필요",
+    "excludes_if": "특별법에 따른 환급 범위에서 해당 청구권 소멸. 지급정지된 채권 관련 처분·소송 제한 등은 별도 확인"
+  },
+  {
+    "action_id": "G08",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "의사에 반한 통신과금 정정 요구",
+    "incident_type": "무단 휴대전화 결제",
+    "applies_if": "본인 의사에 반해 통신과금서비스가 제공됐음을 알게 된 경우",
+    "excludes_if": "이용자의 고의 또는 중과실이 있는 경우 제외"
+  },
+  {
+    "action_id": "G09",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "금융회사·전자금융업자 상대 손해배상 검토",
+    "incident_type": "전자금융거래 사고",
+    "applies_if": "접근매체 위·변조, 전자적 전송·처리 사고, 부정 취득 접근매체 이용 등으로 손해가 발생한 경우",
+    "excludes_if": "약관상 고의·중과실 등 책임 제한 사유는 개별 확인"
+  },
+  {
+    "action_id": "G10",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "형사공판에서 배상명령 신청 검토",
+    "incident_type": "범죄피해 배상",
+    "applies_if": "배상명령 대상 범죄의 형사공판이 진행 중인 피해자",
+    "excludes_if": null
+  },
+  {
+    "action_id": "G11",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "지급정지된 계좌 등의 명의인 이의제기",
+    "incident_type": "계좌 명의인 전용",
+    "applies_if": "지급정지·거래제한을 받은 명의인으로 법정 이의제기 사유를 소명할 수 있는 경우",
+    "excludes_if": "재화·용역 대가 등 정당한 권원 소명의 경우, 사기 이용 사실을 알았거나 중대한 과실로 몰랐다고 인정되는 경우 제외"
+  },
+  {
+    "action_id": "G12",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "소멸채권 환급 청구",
+    "incident_type": "계좌 명의인 전용",
+    "applies_if": "채권이 소멸된 명의인으로 법 제7조제1항 사유와 이의를 제기하지 못한 정당한 사유를 모두 갖춘 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "G13",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "전화번호 이용중지 이의신청",
+    "incident_type": "전화번호 명의인 전용",
+    "applies_if": "본인이 실제 사용하는 중지 번호에서 범죄에 쓰이지 않았음을 객관적으로 입증할 수 있는 경우",
+    "excludes_if": "타인에게 번호 또는 USIM 등을 제공해 범죄에 활용된 경우 제외"
+  },
+  {
+    "action_id": "G14",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "금융민원·금융분쟁조정 신청",
+    "incident_type": "금융회사 관련 분쟁·불만",
+    "applies_if": "금감원 처리 대상 금융회사와 관련된 금융민원 또는 분쟁인 경우",
+    "excludes_if": "다른 소관기관이 담당하는 사안은 해당 기관 문의. 사실 확인·개인정보 취득이 필요한 민원은 전화·구술 접수 대상에서 제외"
+  },
+  {
+    "action_id": "G15",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "개인정보 분쟁조정 신청",
+    "incident_type": "개인정보 권리침해 분쟁",
+    "applies_if": "개인정보 침해로 분쟁조정을 통한 권리구제가 필요한 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "G16",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "소액 잔액 건의 채권소멸절차 개시 요청",
+    "incident_type": "전기통신금융사기 피해자",
+    "applies_if": "지급정지된 사기이용계좌등에 법정 소액 잔액 예외가 적용되는 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "G17",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "휴대폰결제 사업자 분쟁 중재 신청",
+    "incident_type": "통신과금 분쟁",
+    "applies_if": "중재센터 지원 결제대행사를 통한 결제에서 사업자와 합의가 어려운 경우",
+    "excludes_if": "도용결제 구매자정보 제공 요청 대행은 G18"
+  },
+  {
+    "action_id": "G18",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "도용결제 구매자정보 제공 요청 대행 문의",
+    "incident_type": "도용 휴대폰결제",
+    "applies_if": "도용 피해와 관련해 수사기관 제출용 구매자정보가 필요한 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "G19",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "전자문서·전자거래 분쟁조정 신청",
+    "incident_type": "온라인 거래 분쟁",
+    "applies_if": "개인 간 중고거래 등 전자거래에서 분쟁이 발생한 경우",
+    "excludes_if": "타 법률상 조정 완료, 부적합 또는 부정 목적 사건은 거부 가능. 소 제기 시 중지 가능"
+  },
+  {
+    "action_id": "H01",
+    "category": "H",
+    "category_name": "사후 관리 및 재피해 예방",
+    "action": "여신거래 안심차단 신청",
+    "incident_type": "개인정보 유출·명의도용 예방",
+    "applies_if": "본인 명의 신규 여신거래 제한 필요",
+    "excludes_if": "기존 피해금 환급 및 사기계좌 지급정지는 별도"
+  },
+  {
+    "action_id": "H02",
+    "category": "H",
+    "category_name": "사후 관리 및 재피해 예방",
+    "action": "비대면 계좌개설 안심차단 신청",
+    "incident_type": "개인정보 유출·명의도용 예방",
+    "applies_if": "본인 명의 비대면 계좌 신규 개설 제한 필요",
+    "excludes_if": "상품·기관·신청 채널별 범위 확인"
+  },
+  {
+    "action_id": "H03",
+    "category": "H",
+    "category_name": "사후 관리 및 재피해 예방",
+    "action": "오픈뱅킹 안심차단 신청·해제",
+    "incident_type": "개인정보 유출·명의도용 예방",
+    "applies_if": "선택 금융회사의 오픈뱅킹 등록·출금·조회 제한 필요",
+    "excludes_if": "선택한 금융회사 대상. 서비스 해제는 영업점 대면 본인확인"
+  },
+  {
+    "action_id": "H04",
+    "category": "H",
+    "category_name": "사후 관리 및 재피해 예방",
+    "action": "유사 메시지 재전파 대비",
+    "incident_type": "스미싱·악성 앱",
+    "applies_if": "주소록 유출 또는 본인 번호를 이용한 스미싱 발송 우려",
+    "excludes_if": "번호도용 문자차단 기능의 범위는 통신사별 확인"
+  },
+  {
+    "action_id": "H05",
+    "category": "H",
+    "category_name": "사후 관리 및 재피해 예방",
+    "action": "휴대전화 보안 설정 점검",
+    "incident_type": "스미싱 재피해 예방",
+    "applies_if": "악성 앱 재설치 또는 개인정보 재노출 위험",
+    "excludes_if": null
+  },
+  {
+    "action_id": "H06",
+    "category": "H",
+    "category_name": "사후 관리 및 재피해 예방",
+    "action": "한국소비자원 피해구제 사건 진행 확인",
+    "incident_type": "소비자 분쟁",
+    "applies_if": "ODR로 사건 조회 및 자료 제출이 가능한 피해구제 신청인",
+    "excludes_if": null
+  },
+  {
+    "action_id": "H07",
+    "category": "H",
+    "category_name": "사후 관리 및 재피해 예방",
+    "action": "본인계좌 일괄지급정지 해제",
+    "incident_type": "본인계좌 출금 정지 해제",
+    "applies_if": "추가 피해 우려가 해소되고 본인 계좌 거래 재개가 필요한 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "F10",
+    "category": "F",
+    "category_name": "상담 및 피해자 지원",
+    "action": "서울시 전자상거래센터에 온라인 쇼핑 피해 상담 요청",
+    "incident_type": "온라인 쇼핑 피해",
+    "applies_if": "온라인 쇼핑몰 거래로 피해를 입은 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "F11",
+    "category": "F",
+    "category_name": "상담 및 피해자 지원",
+    "action": "금융감독원에 불법사금융 피해 상담·신고",
+    "incident_type": "불법사금융",
+    "applies_if": "불법 고금리, 불법추심 등 불법사금융 피해가 의심되는 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "F12",
+    "category": "F",
+    "category_name": "상담 및 피해자 지원",
+    "action": "서민금융진흥원에 정책서민금융 상담 및 방문 예약",
+    "incident_type": "불법사금융·금융취약",
+    "applies_if": "생계자금이 필요하고 정책서민금융 지원 가능성을 확인하려는 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "F13",
+    "category": "F",
+    "category_name": "상담 및 피해자 지원",
+    "action": "HUG 전세피해지원센터에 상담 요청",
+    "incident_type": "전세사기",
+    "applies_if": "전세피해 지원 대상과 이용 절차를 확인하려는 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "G22",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "HUG 전세사기 경·공매 지원 신청",
+    "incident_type": "전세사기",
+    "applies_if": "전세사기 관련 경매·공매가 진행되고 해당 지원 요건을 충족하는 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "G23",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "대한변협법률구조재단 전세피해 법률구조 문의",
+    "incident_type": "전세사기",
+    "applies_if": "전세피해로 소송대리 등 법률구조가 필요하고 지원 요건을 확인하려는 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "E07",
+    "category": "E",
+    "category_name": "신고 및 제보",
+    "action": "방송미디어통신심의위원회에 불법·유해정보 신고",
+    "incident_type": "불법·유해정보",
+    "applies_if": "정보통신망에서 불법·유해정보로 의심되는 사이트나 게시물을 발견한 경우",
+    "excludes_if": null
+  },
+  {
+    "action_id": "A07",
+    "category": "A",
+    "category_name": "위험 확인 및 상황 평가",
+    "action": "거래 상대방 사기 피해 신고 이력 조회",
+    "incident_type": "개인 간 거래",
+    "applies_if": "거래 전 상대방 전화번호 또는 계좌번호를 확인하려는 경우",
+    "excludes_if": "조회 결과가 없어도 안전을 보장하지 않음"
+  },
+  {
+    "action_id": "B06",
+    "category": "B",
+    "category_name": "즉각적인 피해 차단",
+    "action": "추가 송금·결제 중단",
+    "incident_type": "추가 입금·선결제 요구",
+    "applies_if": "사기가 의심되며 돈을 보내거나 추가로 결제하려는 경우",
+    "excludes_if": "이미 실행된 거래의 취소·지급정지는 별도 조치"
+  },
+  {
+    "action_id": "B07",
+    "category": "B",
+    "category_name": "즉각적인 피해 차단",
+    "action": "의심 상대와 통화·연락 중단",
+    "incident_type": "사칭·피싱",
+    "applies_if": "의심 상대가 통화나 메신저로 행동을 재촉하는 중",
+    "excludes_if": "연락 종료 후 발신처 확인은 A01. 대면 위협은 B09 우선"
+  },
+  {
+    "action_id": "B08",
+    "category": "B",
+    "category_name": "즉각적인 피해 차단",
+    "action": "원격제어·화면 공유 중단",
+    "incident_type": "원격지원 사칭",
+    "applies_if": "의심 상대에게 기기 제어나 화면 공유를 허용한 상태",
+    "excludes_if": "연결되지 않았다면 요청을 거절한다. 앱 설치만으로 제어 중이라고 단정하지 않는다."
+  },
+  {
+    "action_id": "B09",
+    "category": "B",
+    "category_name": "즉각적인 피해 차단",
+    "action": "신체 안전 확보 및 긴급 신고",
+    "incident_type": "대면 위협·범죄 위험",
+    "applies_if": "상대가 근처에서 위협하거나 즉각적인 신체 위험이 있는 경우",
+    "excludes_if": "단순 만남 제안만으로 긴급 위험을 확정하지 않음"
+  },
+  {
+    "action_id": "B10",
+    "category": "B",
+    "category_name": "즉각적인 피해 차단",
+    "action": "다른 안전한 기기로 신고·연락",
+    "incident_type": "전화 가로채기 의심",
+    "applies_if": "악성 앱 설치 등으로 통화 연결을 신뢰하기 어려운 경우",
+    "excludes_if": "단순 문자 수신만으로 기기 감염을 단정하지 않음"
+  },
+  {
+    "action_id": "C14",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "노출된 계정 비밀번호 변경",
+    "incident_type": "비밀번호 노출",
+    "applies_if": "비밀번호가 노출됐거나 계정 도용이 의심되고 로그인 가능",
+    "excludes_if": "로그인할 수 없으면 C16 우선"
+  },
+  {
+    "action_id": "C15",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "의심 기기·세션 로그아웃",
+    "incident_type": "계정 무단 접근",
+    "applies_if": "로그인 기기나 세션이 본인 것인지 확인할 수 없는 경우",
+    "excludes_if": "계정에 접근할 수 없다면 C16 우선"
+  },
+  {
+    "action_id": "C16",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "탈취된 계정 복구 신청",
+    "incident_type": "계정 접근권 상실",
+    "applies_if": "비밀번호나 복구 정보가 변경되어 로그인 불가",
+    "excludes_if": "로그인 가능하면 C14·C17 검토"
+  },
+  {
+    "action_id": "C17",
+    "category": "C",
+    "category_name": "보안 조치 및 복구",
+    "action": "복구 연락처 및 보안 설정 점검",
+    "incident_type": "계정 설정 변조",
+    "applies_if": "비정상 로그인이나 복구 정보 변경이 의심되거나 계정 복구 직후",
+    "excludes_if": "로그인할 수 없는 경우 C16 우선"
+  },
+  {
+    "action_id": "G24",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "카드 부정사용 대금 이의신청",
+    "incident_type": "본인 미사용 카드 결제",
+    "applies_if": "본인이 하지 않은 카드 청구가 확인된 경우",
+    "excludes_if": "본인이 결제한 해외 쇼핑몰 미배송은 G25 검토. 추가 결제 위험은 B05 병행"
+  },
+  {
+    "action_id": "G25",
+    "category": "G",
+    "category_name": "피해구제 및 권리 회복",
+    "action": "해외 카드 결제 차지백 신청 검토",
+    "incident_type": "해외 쇼핑몰 거래 분쟁",
+    "applies_if": "해외 쇼핑몰에서 신용·체크카드로 결제한 제품이 장기 미배송되거나 전혀 다른 상품이 배송됨",
+    "excludes_if": "계좌이체는 제외. 본인 미사용 거래는 B05·G24 검토"
+  },
+  {
+    "action_id": "H08",
+    "category": "H",
+    "category_name": "사후 관리 및 재피해 예방",
+    "action": "계정 2단계 인증 설정",
+    "incident_type": "계정 재탈취 예방",
+    "applies_if": "계정에 접근 가능하며 추가 인증 설정이 필요한 경우",
+    "excludes_if": "접근 불가 시 C16 우선. 이미 설정했다면 인증 수단 점검"
+  }
+]
